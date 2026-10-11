@@ -300,7 +300,7 @@ function gtSet(code){const apply=c=>{c.value=code;c.dispatchEvent(new Event('cha
 function gtOff(){const h=location.hostname;['',';domain='+h,';domain=.'+h].forEach(d=>document.cookie='googtrans=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/'+d);const c=document.querySelector('.goog-te-combo');if(c){c.value='en';c.dispatchEvent(new Event('change'))}}
 function pick(code,quiet){const row=LANGS.find(x=>x[0]===code)||LANGS[0];ui=row[0];$('#lmn').textContent=row[1];document.documentElement.dir=RTL.includes(ui)?'rtl':'ltr';document.documentElement.lang=ui;
  if(ui==='en'||ui==='pcm'){gtOff();setLang(ui)}else{if(lang!=='en')setLang('en');gtSet(ui)}
- try{localStorage.setItem('rr_lang',ui)}catch(e){}closeLm();if(last&&last.lang!==apiLang()&&q.value.trim()&&!$('#go').disabled)run();if(!quiet&&ui!=='en'&&ui!=='pcm')toast('🌍 '+row[1])}
+ if(!quiet){try{localStorage.setItem('rr_lang2',ui)}catch(e){}}closeLm();if(last&&last.lang!==apiLang()&&q.value.trim()&&!$('#go').disabled)run();if(!quiet&&ui!=='en'&&ui!=='pcm')toast('🌍 '+row[1])}
 function drawLm(f=''){f=f.toLowerCase();const rows=LANGS.filter(x=>!f||x[1].toLowerCase().includes(f)||x[2].toLowerCase().includes(f)||x[0].toLowerCase().startsWith(f));
  $('#lml').innerHTML=rows.map((x,i)=>(i===2&&!f?'<div class="sep">Google Translate</div>':'')+`<button type="button" role="option" data-l="${x[0]}" class="${x[0]===ui?'on':''}"><span>${esc(x[1])}</span><small>${x[0]===ui?'✓':esc(x[2])}</small></button>`).join('')||'<div class="sep">No match</div>';
  $$('#lml button').forEach(b=>b.onclick=()=>pick(b.dataset.l))}
@@ -332,7 +332,7 @@ function chainVal(){const on=$('#nets .chip.on');return on?on.dataset.c:(sel.val
 const CUR={USD:['$',1],EUR:['€',.92],GBP:['£',.78],NGN:['₦',1550],INR:['₹',84],KES:['KSh ',129],GHS:['GH₵',15],ZAR:['R',18],EGP:['E£',49],BRL:['R$',5.6],MXN:['MX$',19],ARS:['AR$',1000],CAD:['CA$',1.38],AUD:['A$',1.5],JPY:['¥',150],CNY:['CN¥',7.2],KRW:['₩',1380],IDR:['Rp ',16000],PHP:['₱',57],VND:['₫',25000],THB:['฿',34],MYR:['RM ',4.4],SGD:['S$',1.32],PKR:['Rs ',280],BDT:['৳',120],TRY:['₺',34],RUB:['₽',95],UAH:['₴',41],PLN:['zł ',4],AED:['AED ',3.67],SAR:['SAR ',3.75],CHF:['CHF ',.87]};
 const REG={NG:'NGN',US:'USD',GB:'GBP',IN:'INR',KE:'KES',GH:'GHS',ZA:'ZAR',EG:'EGP',BR:'BRL',MX:'MXN',AR:'ARS',CA:'CAD',AU:'AUD',JP:'JPY',CN:'CNY',KR:'KRW',ID:'IDR',PH:'PHP',VN:'VND',TH:'THB',MY:'MYR',SG:'SGD',PK:'PKR',BD:'BDT',TR:'TRY',RU:'RUB',UA:'UAH',PL:'PLN',AE:'AED',SA:'SAR',CH:'CHF'};
 ['DE','FR','ES','IT','NL','PT','BE','AT','IE','FI','GR','SK','SI','LT','LV','EE','LU','MT','CY','HR'].forEach(c=>REG[c]='EUR');
-function guessCur(){try{const s=localStorage.getItem('rr_cur');if(s&&CUR[s])return s}catch(e){}
+function guessCur(){try{localStorage.removeItem('rr_cur');const s=localStorage.getItem('rr_cur2');if(s&&CUR[s])return s}catch(e){}
  return 'USD'}
 let cur=guessCur();const sl=$('#sl');
 const nice=v=>{if(v<=0)return 0;const p=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-1));return Math.round(v/p)*p};
@@ -342,12 +342,12 @@ const rng=()=>{const f=CUR[cur][1];return[Math.max(1,nice(5*f)),nice(100000*f)]}
 const s2v=s=>{const[a,b]=rng();return Math.max(a,nice(a*Math.pow(b/a,s/1000)))};
 const v2s=v=>{const[a,b]=rng();return Math.max(0,Math.min(1000,Math.round(1000*Math.log(v/a)/Math.log(b/a))))};
 function setAmt(v,fromSlider){$('#amt').value=v;$('#amtv').textContent=fmt(v);if(!fromSlider)sl.value=v2s(v);sl.style.setProperty('--p',(sl.value/10)+'%')}
-function setCur(c,keepAmt){cur=CUR[c]?c:'USD';$('#cur').value=cur;try{localStorage.setItem('rr_cur',cur)}catch(e){}const f=CUR[cur][1];
+function setCur(c,keepAmt,manual){cur=CUR[c]?c:'USD';$('#cur').value=cur;if(manual){try{localStorage.setItem('rr_cur2',cur)}catch(e){}}const f=CUR[cur][1];
  const tk=v=>{const p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p};
  $('#ticks').innerHTML=(cur==='NGN'?[10000,50000,200000,1000000]:[20,100,1000,10000].map(x=>tk(x*f))).map(v=>{return`<button type="button" data-v="${v}">${shortc(v)}</button>`}).join('');
  $$('#ticks button').forEach(b=>b.onclick=()=>setAmt(+b.dataset.v));setAmt(keepAmt||(cur==='NGN'?50000:nice(100*f)))}
 $('#cur').innerHTML=Object.keys(CUR).map(c=>`<option value="${c}">${c}</option>`).join('');
-$('#cur').onchange=e=>setCur(e.target.value);sl.oninput=()=>setAmt(s2v(+sl.value),true);
+$('#cur').onchange=e=>setCur(e.target.value,0,true);sl.oninput=()=>setAmt(s2v(+sl.value),true);
 setCur(cur);
 
 /* spotlight */
@@ -435,7 +435,7 @@ const io='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEac
 $$('.rv').forEach(e=>io?io.observe(e):(e.classList.add('in'),loadStats()));
 
 const u=new URLSearchParams(location.search);setChain('auto');
-(()=>{let want=u.get('lang');if(!LANGS.some(x=>x[0]===want)){try{want=localStorage.getItem('rr_lang')}catch(e){}}
+(()=>{let want=u.get('lang');if(!LANGS.some(x=>x[0]===want)){try{localStorage.removeItem('rr_lang');want=localStorage.getItem('rr_lang2')}catch(e){}}
  if(!LANGS.some(x=>x[0]===want)){want='en';for(const l of (navigator.languages||[navigator.language||''])){const lc=l.toLowerCase(),hit=LANGS.find(x=>x[0].toLowerCase()===lc)||LANGS.find(x=>x[0]===lc.split('-')[0]);if(hit){want=hit[0];break}}}
  pick(want,true)})();
 if(u.get('currency')&&CUR[u.get('currency').toUpperCase()])setCur(u.get('currency').toUpperCase());

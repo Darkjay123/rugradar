@@ -14,7 +14,7 @@ DOT = {"LOW_RISK": "🟢", "CAUTION": "🟠", "HIGH_RISK": "🔴", "UNKNOWN": "�
 LBL = {"LOW_RISK": "Low risk (not a promise)", "CAUTION": "Be careful", "HIGH_RISK": "HIGH RISK, don't buy", "UNKNOWN": "Couldn't check it"}
 PCM = re.compile(r"\b(abeg|wetin|dey|una|wahala|oya|sabi|shey|abi|na im|e go)\b", re.I)
 HELP = ("Send me a token address, a DexScreener or pump.fun link, or forward the whole 'gem' message. "
-        "I'll tell you if it looks like a scam, what you'd get back in naira, and send a link you can share.\n\n"
+        "I'll tell you if it looks like a scam, what you'd get back in dollars, and send a link you can share.\n\n"
         "Send /watch <address> and I'll keep checking it and message you if the pool money gets pulled, the creator dumps "
         "or holders can't sell. /watching lists them, /unwatch stops.\n\n"
         "In groups: reply to the message with /check. Add 'pidgin' for Pidgin. I never need your wallet or seed phrase.")

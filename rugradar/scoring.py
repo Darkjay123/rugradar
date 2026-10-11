@@ -79,7 +79,7 @@ def _ago(h: float, lang: str = "en") -> str:
     return days.format(n=f"{h/24:.0f}")
 
 
-def _money_ngn(usd: float, rate: float | None, sym: str = "₦") -> str:
+def _money_ngn(usd: float, rate: float | None, sym: str = "$") -> str:
     if rate:
         n = usd * rate
         return f"{sym}{n/1e6:,.1f} million" if n >= 1e6 else f"{sym}{n:,.0f}"
@@ -238,6 +238,13 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
             danger = [d for d in danger if "single holder" not in d.lower()]
         if danger:
             add("RUGCHECK_DANGER", Severity.high, 25, what=", ".join(danger[:3]).lower())
+        ins = rc.get("insiders") or {}
+        big, linked, held = int(ins.get("biggest_group") or 0), int(ins.get("linked_wallets") or 0), _pct(ins.get("held_pct"))
+        if big >= 20 or linked >= 100 or (held is not None and held >= 0.25 and big >= 4):
+            add("INSIDER_NETWORK", Severity.high if young else Severity.medium, 20 if young else 10,
+                n=f"{max(big, 2):,}", held=t("INSIDER_HELD", lang, pct=f"{held:.0%}") if held and held >= 0.05 else "")
+        elif big >= 8 or linked >= 30:
+            add("INSIDER_NETWORK_SOME", Severity.medium if young else Severity.info, 10 if young else 0, n=f"{max(big, 2):,}")
 
     # --- Who's behind it: a wallet on ScamSniffer's drainer/scam list owns, created or holds a big share of it
     from .blocklists import scam_address
@@ -258,7 +265,7 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
     # --- Market reality
     if f.has_market_data:
         if f.liquidity_usd is not None and f.liquidity_usd < 10_000:
-            add("THIN_LIQUIDITY", Severity.high, 30, money=_money_ngn(f.liquidity_usd, f.cur_per_usd, f.cur_symbol) if f.cur_symbol else _money_ngn(f.liquidity_usd, f.ngn_per_usd))
+            add("THIN_LIQUIDITY", Severity.high, 30, money=_money_ngn(f.liquidity_usd, f.cur_per_usd, f.cur_symbol) if f.cur_symbol else _money_ngn(f.liquidity_usd, None))
         if f.pair_age_hours is not None and f.pair_age_hours < 72:
             add("BRAND_NEW", Severity.medium, 15, when=_ago(f.pair_age_hours, lang))
     elif f.has_security_data:

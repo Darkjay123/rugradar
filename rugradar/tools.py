@@ -5,9 +5,10 @@ Sources (each one the 'best at' tool from the competitor research):
   GoPlus address security               - the deployer wallet's history (ChainAware-style behaviour check)
   RugCheck                              - Solana-native risk report + LP lock
   DexScreener                           - market depth, pool age, chain auto-detect
-  open.er-api.com                       - USD to NGN, so pool sizes read in naira
+  open.er-api.com                       - USD to the user's currency, so money lines read in it
 """
 from __future__ import annotations
+import re
 from .evmaddr import checksum
 import time, random
 from urllib.parse import urlparse
@@ -26,7 +27,7 @@ class ToolError(Exception):
 
 
 # Least privilege: data tools are GET-only and may only reach these hosts. No keys, no wallets, no writes.
-ALLOWED_HOSTS = {"api.gopluslabs.io", "api.honeypot.is", "api.dexscreener.com", "api.rugcheck.xyz", "open.er-api.com", "lite-api.jup.ag"}
+ALLOWED_HOSTS = {"api.github.com", "api.gopluslabs.io", "api.honeypot.is", "api.dexscreener.com", "api.rugcheck.xyz", "open.er-api.com", "lite-api.jup.ag"}
 
 
 class NotAllowed(ToolError):
@@ -161,6 +162,20 @@ def honeypot_sim(chain: str, address: str, trace: list) -> dict | None:
     return _cached("honeypot_sim", f"hp:{chain}:{address}", 600, trace, fetch)
 
 
+def _insiders(data: dict) -> dict | None:
+    nets = [n for n in (data.get("insiderNetworks") or []) if isinstance(n, dict)]
+    linked = int(data.get("graphInsidersDetected") or 0)
+    if not nets and not linked:
+        return None
+    supply = (data.get("token") or {}).get("supply") or 0
+    held = sum(n.get("currentHolding") or 0 for n in nets)
+    pct = held / supply if supply else None
+    return {"linked_wallets": linked, "groups": len(nets),
+            "biggest_group": max((int(n.get("activeAccounts") or n.get("size") or 0) for n in nets), default=0),
+            # networks can overlap, so a share over 100% is not a real number: drop it rather than show nonsense
+            "held_pct": round(pct, 4) if pct is not None and 0 < pct <= 1 else None}
+
+
 def rugcheck(address: str, trace: list) -> dict | None:
     def fetch():
         data = _get_json(f"https://api.rugcheck.xyz/v1/tokens/{address}/report", ok404=True)
@@ -180,12 +195,14 @@ def rugcheck(address: str, trace: list) -> dict | None:
                 "top10_pct": round(sum(h.get("pct") or 0 for h in sorted(real, key=lambda h: -(h.get("pct") or 0))[:10]) / 100, 4) if real else None,
                 "pools": sorted(pools),
                 "holders": data.get("totalHolders"),
+                # wallets RugCheck's transfer graph ties together (bundled/insider buys spread across many wallets)
+                "insiders": _insiders(data),
                 # wallets that really hold it (not pools, lockers, known exchange/program accounts, or the creator):
                 # the Solana test sale runs from these
                 "sell_candidates": [{"owner": h["owner"], "amount": str(h.get("amount") or 0)} for h in real
                                     if h.get("owner") and h.get("owner") not in known and h.get("owner") != creator
                                     and not h.get("insider")][:8]}
-    return _cached("rugcheck", f"rc4:{address}", 600, trace, fetch)
+    return _cached("rugcheck", f"rc5:{address}", 600, trace, fetch)
 
 
 # Currencies the money line can speak. Symbol only: the amount itself is the user's own number.
@@ -240,3 +257,32 @@ def jupiter_roundtrip(mint: str, usd: float, trace: list) -> dict | None:
         return {"in_usd": usd, "back_usd": back / 1_000_000, "ratio": round(back / amt, 4), "sell_route": True,
                 "buy_impact": float(buy.get("priceImpactPct") or 0), "sell_impact": float(sell.get("priceImpactPct") or 0)}
     return _cached("jupiter", f"jup:{mint}:{round(usd)}", 120, trace, fetch)
+
+
+# --- fake GitHub repos in pasted "trading bot" pitches
+CHAIN_BORN = [  # (words that name the chain or a venue on it, launch date)
+    (r"pump\.?fun", "pump.fun", "2024-01-19"), (r"\bsolana\b|\braydium\b|\bjupiter\b|\bmeteora\b|\bsol\b", "Solana", "2020-03-16"),
+    (r"\bsui\b", "Sui", "2023-05-03"), (r"\barbitrum\b", "Arbitrum", "2021-08-31"), (r"\bblast\b", "Blast", "2024-02-29"),
+    (r"\bhyperliquid\b|\bhyperevm\b", "Hyperliquid", "2023-06-01"), (r"\bbase\s+chain\b|\bbasechain\b|\bon\s+base\b", "Base", "2023-08-09"),
+    (r"robinhood\s*chain", "Robinhood Chain", "2026-01-01"), (r"\bmonad\b", "Monad", "2025-11-24"), (r"\bton\b|\btelegram\s+open\s+network\b", "TON", "2019-11-15")]
+GH_REPO = re.compile(r"github\.com/([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100})", re.I)
+
+
+def github_repos(text: str) -> list[tuple[str, str]]:
+    out = []
+    for o, r in GH_REPO.findall(text or ""):
+        r = re.sub(r"\.git$", "", r).rstrip(".")
+        if o.lower() not in ("orgs", "topics", "search", "features", "sponsors") and (o, r) not in out:
+            out.append((o, r))
+    return out[:3]
+
+
+def repo_facts(owner: str, repo: str, trace: list) -> dict | None:
+    def fetch():
+        d = _get_json(f"https://api.github.com/repos/{owner}/{repo}", timeout=5, ok404=True)
+        if not d or not d.get("created_at"):
+            return {"missing": True} if d is None else None
+        return {"full_name": d.get("full_name"), "created": d["created_at"][:10], "stars": d.get("stargazers_count") or 0,
+                "description": (d.get("description") or "")[:300], "homepage": (d.get("homepage") or "")[:200],
+                "topics": d.get("topics") or [], "fork": bool(d.get("fork"))}
+    return _cached("github", f"gh:{owner.lower()}/{repo.lower()}", 3600, trace, fetch)

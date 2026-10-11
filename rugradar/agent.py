@@ -314,6 +314,11 @@ def run_text(text: str, chain: str | None = None, lang: str = "en", amount_ngn: 
     flags = message_flags(text, lang)
     trace: list = []
     try:
+        from .redact import repo_flags
+        flags = repo_flags(text, lang, trace) + flags
+    except Exception:
+        pass
+    try:
         c, a = resolve(clean, chain, trace)
     except InputError:
         if any("key" in str(r).lower() for r in (removed or [])):

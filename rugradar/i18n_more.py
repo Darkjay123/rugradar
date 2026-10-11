@@ -5,6 +5,9 @@ Every string keeps exactly the same {placeholders} as the English one (a test en
 """
 MORE = {
 "fr": {
+ "INSIDER_NETWORK": "{n} portefeuilles qui ont acheté ce token sont liés entre eux : financés depuis la même source ou s'échangeant les tokens. C'est ainsi que des initiés répartissent un gros achat sur de nombreux portefeuilles pour simuler une vraie demande, puis revendent sur les acheteurs suivants.{held}",
+ "INSIDER_HELD": " Ensemble, ils en détiennent encore environ {pct}.",
+ "INSIDER_NETWORK_SOME": "Un groupe de {n} portefeuilles détenant ce token sont liés entre eux : une partie des achats vient peut-être d'une seule personne.",
  "SCAM_WALLET_BEHIND": "Un portefeuille figurant sur des listes publiques d'arnaques (ScamSniffer) possède, a créé ou détient une grande partie de ce token.",
  "SOME_STUCK": "Nous avons tenté une vente depuis {n} portefeuilles de vrais détenteurs et {failed} n'ont pas pu vendre. Le token bloque peut-être certains portefeuilles.",
  "CODE_REPLACEABLE": "Celui qui contrôle ce token peut remplacer son code à tout moment : il pourrait bloquer les ventes ou créer des tokens dès demain.",
@@ -76,6 +79,9 @@ MORE = {
  "MONEY_ZERO": "Si vous mettez {s}{a}, vous ne pourrez très probablement rien récupérer.",
 },
 "es": {
+ "INSIDER_NETWORK": "{n} billeteras que compraron este token están conectadas entre sí: las financió la misma fuente o se pasan los tokens entre ellas. Así es como los insiders reparten una compra grande en muchas billeteras para fingir demanda real y luego venden a los que compran después.{held}",
+ "INSIDER_HELD": " Juntas todavía tienen cerca del {pct}.",
+ "INSIDER_NETWORK_SOME": "Un grupo de {n} billeteras que tienen este token están conectadas entre sí: parte de las compras puede ser una sola persona con varias billeteras.",
  "SCAM_WALLET_BEHIND": "Una billetera que aparece en listas públicas de estafas (ScamSniffer) es dueña, creó o tiene una gran parte de este token.",
  "SOME_STUCK": "Intentamos vender desde {n} billeteras de poseedores reales y {failed} no pudieron vender. Es posible que el token bloquee algunas billeteras.",
  "CODE_REPLACEABLE": "Quien controla este token puede cambiar su código en cualquier momento, así que mañana podría empezar a bloquear ventas o crear más tokens.",
@@ -147,6 +153,9 @@ MORE = {
  "MONEY_ZERO": "Si pones {s}{a}, lo más probable es que no puedas recuperar nada.",
 },
 "pt": {
+ "INSIDER_NETWORK": "{n} carteiras que compraram este token estão ligadas entre si: foram financiadas pela mesma origem ou trocam tokens entre elas. É assim que insiders espalham uma compra grande por muitas carteiras para parecer demanda real e depois vendem para quem compra depois.{held}",
+ "INSIDER_HELD": " Juntas ainda têm cerca de {pct}.",
+ "INSIDER_NETWORK_SOME": "Um grupo de {n} carteiras que têm este token está ligado entre si: parte das compras pode ser uma só pessoa usando várias carteiras.",
  "SCAM_WALLET_BEHIND": "Uma carteira que está em listas públicas de golpes (ScamSniffer) é dona, criou ou detém uma grande parte deste token.",
  "SOME_STUCK": "Tentamos vender a partir de {n} carteiras de detentores reais e {failed} não conseguiram vender. O token pode estar bloqueando algumas carteiras.",
  "CODE_REPLACEABLE": "Quem controla este token pode trocar o código a qualquer momento, então amanhã ele pode começar a bloquear vendas ou criar mais tokens.",
@@ -218,6 +227,9 @@ MORE = {
  "MONEY_ZERO": "Se você colocar {s}{a}, muito provavelmente não conseguiria recuperar nada.",
 },
 "sw": {
+ "INSIDER_NETWORK": "Pochi {n} zilizonunua tokeni hii zimeunganishwa: zilifadhiliwa kutoka chanzo kimoja au zinapeana tokeni. Hivyo ndivyo watu wa ndani hugawa ununuzi mkubwa kwenye pochi nyingi ili uonekane kama mahitaji halisi, kisha huuza kwa wanaonunua baadaye.{held}",
+ "INSIDER_HELD": " Kwa pamoja bado zinamiliki takriban {pct}.",
+ "INSIDER_NETWORK_SOME": "Kundi la pochi {n} zinazomiliki tokeni hii zimeunganishwa, ishara kwamba sehemu ya ununuzi inaweza kuwa mtu mmoja anayetumia pochi kadhaa.",
  "SCAM_WALLET_BEHIND": "Pochi iliyo kwenye orodha za umma za matapeli (ScamSniffer) inamiliki, iliunda au inashikilia sehemu kubwa ya tokeni hii.",
  "SOME_STUCK": "Tulijaribu kuuza kutoka pochi {n} za wamiliki halisi na {failed} kati yao hazikuweza kuuza. Huenda tokeni inazuia baadhi ya pochi.",
  "CODE_REPLACEABLE": "Anayedhibiti tokeni hii anaweza kubadilisha msimbo wake wakati wowote, kwa hiyo kesho inaweza kuanza kuzuia mauzo au kuchapisha tokeni zaidi.",
@@ -289,6 +301,9 @@ MORE = {
  "MONEY_ZERO": "Ukiweka {s}{a}, kuna uwezekano mkubwa usirudishiwe chochote.",
 },
 "ar": {
+ "INSIDER_NETWORK": "{n} محفظة اشترت هذا التوكن مرتبطة ببعضها: مُوّلت من المصدر نفسه أو تتبادل التوكن فيما بينها. هكذا يوزّع المطّلعون شراءً كبيرًا على محافظ كثيرة ليبدو كطلب حقيقي، ثم يبيعون على من يشتري بعدهم.{held}",
+ "INSIDER_HELD": " ولا تزال تملك معًا نحو {pct} منه.",
+ "INSIDER_NETWORK_SOME": "مجموعة من {n} محافظ تملك هذا التوكن مرتبطة ببعضها، ما قد يعني أن جزءًا من الشراء شخص واحد يستخدم عدة محافظ.",
  "SCAM_WALLET_BEHIND": "محفظة مدرجة في قوائم الاحتيال العامة (ScamSniffer) تملك هذا التوكن أو أنشأته أو تحتفظ بجزء كبير منه.",
  "SOME_STUCK": "جرّبنا البيع من {n} محافظ لحاملين حقيقيين، و{failed} منها لم تتمكن من البيع. قد يكون التوكن يحظر بعض المحافظ.",
  "CODE_REPLACEABLE": "من يتحكم في هذا التوكن يستطيع تغيير كوده في أي وقت، لذا قد يبدأ غدًا بمنع البيع أو إصدار توكنات جديدة.",
@@ -360,6 +375,9 @@ MORE = {
  "MONEY_ZERO": "إذا وضعت {s}{a}، فالأرجح أنك لن تستطيع استرداد أي شيء.",
 },
 "hi": {
+ "INSIDER_NETWORK": "इस टोकन को खरीदने वाले {n} वॉलेट आपस में जुड़े हैं: इन्हें एक ही जगह से पैसा मिला या ये आपस में टोकन भेजते रहते हैं। अंदर के लोग ऐसे ही एक बड़ी खरीद को कई वॉलेट में बांटते हैं ताकि असली मांग लगे, फिर बाद में खरीदने वालों पर बेच देते हैं।{held}",
+ "INSIDER_HELD": " साथ मिलकर अभी भी इनके पास लगभग {pct} है।",
+ "INSIDER_NETWORK_SOME": "इस टोकन को रखने वाले {n} वॉलेट का एक समूह आपस में जुड़ा है, यानी कुछ खरीद एक ही व्यक्ति के कई वॉलेट से हो सकती है।",
  "SCAM_WALLET_BEHIND": "सार्वजनिक स्कैम सूचियों (ScamSniffer) में दर्ज एक वॉलेट इस टोकन का मालिक है, इसे बनाया है, या इसका बड़ा हिस्सा रखता है।",
  "SOME_STUCK": "हमने {n} असली होल्डर्स के वॉलेट से बेचकर देखा और उनमें से {failed} नहीं बेच पाए। हो सकता है टोकन कुछ वॉलेट को रोक रहा हो।",
  "CODE_REPLACEABLE": "जो इस टोकन को नियंत्रित करता है वह कभी भी इसका कोड बदल सकता है, इसलिए कल से यह बिक्री रोक सकता है या नए टोकन छाप सकता है।",

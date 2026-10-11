@@ -96,3 +96,46 @@ def message_flags(text: str, lang: str = "en") -> list[dict]:
 
 def contains_sensitive(s: str) -> bool:
     return bool(find_seed(s) or EVM_KEY.search(s) or SOL_KEY.search(s) or EMAIL.search(s) or PHONE.search(s) or EVM.search(s))
+
+
+def repo_flags(text: str, lang: str = "en", trace: list | None = None) -> list[dict]:
+    """A 'trading bot' pitch with a GitHub link: flag the repo tricks scammers use (backdated repos, bought stars, a Telegram funnel)."""
+    from datetime import date
+    from . import tools
+    pcm = lang == "pcm"
+    out, trace = [], trace if trace is not None else []
+    for owner, repo in tools.github_repos(text):
+        try:
+            r = tools.repo_facts(owner, repo, trace)
+        except Exception:
+            continue
+        if not r:
+            continue
+        name = f"{owner}/{repo}"
+        if r.get("missing"):
+            out.append({"code": "REPO_GONE", "plain": (
+                f"The GitHub repo {name} doesn't exist or was deleted. Scam 'bot' repos get taken down and re-uploaded under new names all the time.",
+                f"The GitHub repo {name} no dey again, or dem don delete am. Scam 'bot' repo dey always disappear come back with new name.")[pcm]})
+            continue
+        blob = " ".join([repo.replace("-", " ").replace("_", " "), r.get("description", ""), " ".join(r.get("topics", []))]).lower()
+        for pat, chain, born in tools.CHAIN_BORN:
+            if re.search(pat, blob) and r["created"] < born:
+                out.append({"code": "REPO_OLDER_THAN_CHAIN", "plain": (
+                    f"The GitHub repo {name} says it's for {chain}, but it was created on {r['created']}, before {chain} even existed ({born}). "
+                    "Scammers reuse old or bought accounts so a fake bot looks established. Don't download or run it.",
+                    f"The GitHub repo {name} talk say e be for {chain}, but dem create am {r['created']}, before {chain} sef start ({born}). "
+                    "Scammers dey use old account wey dem buy make fake bot look like say e don tey. No download or run am.")[pcm]})
+                break
+        if re.search(r"t\.me/|telegram\.(me|org)|\btelegram\b", (r.get("description", "") + " " + r.get("homepage", "")).lower()):
+            out.append({"code": "REPO_TELEGRAM_FUNNEL", "plain": (
+                f"The GitHub repo {name} sends you to Telegram from its description. Real open-source tools don't need you to DM anyone; fake bot repos use it to hand you a 'setup file' that steals your wallet.",
+                f"The GitHub repo {name} dey push you go Telegram. Real open-source tool no need make you DM anybody; fake bot repo dey use am give you 'setup file' wey go steal your wallet.")[pcm]})
+        try:
+            age = (date.today() - date.fromisoformat(r["created"])).days
+        except Exception:
+            age = None
+        if age is not None and age < 60 and r.get("stars", 0) >= 300:
+            out.append({"code": "REPO_STARS_SUSPICIOUS", "plain": (
+                f"The GitHub repo {name} is only {age} days old but already has {r['stars']:,} stars. Stars are cheap to buy, and fake trading-bot repos almost always do.",
+                f"The GitHub repo {name} never reach {age} days but e don get {r['stars']:,} stars. Person fit buy stars cheap, and fake trading-bot repo dey always buy am.")[pcm]})
+    return out

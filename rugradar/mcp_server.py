@@ -23,7 +23,7 @@ def check_token(text: str, chain: str = "auto", lang: str = "en", amount_ngn: in
     pump.fun link, or a whole forwarded "gem" message, on any of 64 networks (chain "auto" detects it; or pass a
     DexScreener chain id like "ton", "sui", "tron", "hyperevm"). Returns a rule-based verdict (LOW_RISK, CAUTION,
     HIGH_RISK, UNKNOWN), a 0-100 risk score, plain-language findings (lang "en", "pcm" for Nigerian Pidgin, or hand-written "fr", "es", "pt", "ar", "sw", "hi"),
-    what you'd get back in naira, and red flags in the message itself."""
+    what you'd get back in your currency (USD by default), and red flags in the message itself."""
     try:
         return check_text(text[:2000], chain, lang, max(1, min(amount_ngn, 1_000_000_000_000)), currency).model_dump()
     except (InputError, ValueError) as e:

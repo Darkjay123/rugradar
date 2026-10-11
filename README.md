@@ -55,7 +55,7 @@ paste anything ──► find the token: address, DexScreener/pump.fun/explorer 
                ──► auto-detect the network (EVM chains + Solana)
                ──► run every source in parallel:
                      GoPlus contract scan · Honeypot.is test trade + what happened to recent buyers
-                     creator wallet history · RugCheck (Solana) · DexScreener market · USD→NGN
+                     creator wallet history · RugCheck (Solana) · DexScreener market · FX rates for 31 currencies
               timeouts · retry with exponential backoff · SQLite TTL cache
         ──► rules engine decides the verdict (deterministic, testable)
         ──► explainer: template / small model / reasoning model by difficulty, fallback provider, A/B arm
@@ -84,7 +84,7 @@ paste anything ──► find the token: address, DexScreener/pump.fun/explorer 
 | Solana | RugCheck | mint, freeze, balance and close authorities, RugCheck danger flags |
 | Fake copies | GoPlus trust list | fake USDT/USDC/WETH etc. against official addresses |
 
-Then what none of them do: answers in **English or Pidgin**, the loss in **naira** ("put in ₦50,000, get back about ₦17,500"), a **WhatsApp share** button, and a shareable link that re-runs the check.
+Then what none of them do: answers in **30+ languages** (hand-written English, Pidgin, French, Spanish, Portuguese, Swahili, Arabic and Hindi), the loss in **your own currency** (US dollars by default: "put in $100, get back about $35"), a **WhatsApp share** button, and a shareable link that re-runs the check.
 
 ## Evals
 

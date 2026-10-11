@@ -25,7 +25,7 @@ If the user only pasted a pitch with no address, use `scan_message` (MCP) or `--
 - `LOW_RISK` means no big red flags in the sources RugRadar could read. Never say "safe", "legit" or "guaranteed". Say "low risk, not a promise".
 - `HIGH_RISK`: say plainly not to buy, and why.
 - `UNKNOWN`: say RugRadar couldn't check it, and that not being able to check is itself a reason to wait.
-- If `money` is present, give the naira line: what they'd put in and roughly what they'd get back.
+- If `money` is present, give the money line in their currency (US dollars unless they picked another): what they'd put in and roughly what they'd get back.
 - If `coverage.missing` is not empty, name the sources that couldn't be read.
 - Include `share_url` so they can forward the full check on WhatsApp.
 - If `message_flags` came back (seed phrase ask, send-to-receive, guaranteed returns), lead with those: they matter more than the token.
