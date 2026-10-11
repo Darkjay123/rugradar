@@ -63,7 +63,7 @@ def format_report(r) -> str:
         lines.append(f"• {f['plain']}")
     if j.get("money"):
         m = j["money"]
-        lines += ["", f"Put in ₦{m['amount_ngn']:,} → get back about ₦{m['get_back_ngn']:,}. {m['note']}"]
+        lines += ["", f"Put in {m.get('symbol') or '$'}{m['amount_ngn']:,} → get back about {m.get('symbol') or '$'}{m['get_back_ngn']:,}. {m['note']}"]
     if (j.get("coverage") or {}).get("missing"):
         lines.append("Couldn't read: " + ", ".join(j["coverage"]["missing"]))
     lines += ["", f"Full check: {j.get('share_url') or SHARE_BASE}"]
@@ -87,7 +87,7 @@ def handle(update: dict) -> str | None:
             out = "That check has expired. Send /watch with the token address instead."
         else:
             try:
-                rep = check_text(saved["address"], saved["chain"], "en", 50_000)
+                rep = check_text(saved["address"], saved["chain"], "en", 100)
                 j = rep.model_dump(mode="json")
                 out = (format_report(rep) + "\n\n" + watch.add(chat.get("id"), j)) if j["verdict"] != "UNKNOWN" else \
                     "I couldn't re-check that token right now. Try /watch with the address in a minute."
@@ -104,7 +104,7 @@ def handle(update: dict) -> str | None:
             out = "Send /watch followed by the token address or link."
         else:
             try:
-                rep = check_text(arg[:2000], "auto", "en", 50_000)
+                rep = check_text(arg[:2000], "auto", "en", 100)
                 j = rep.model_dump(mode="json")
                 out = (format_report(rep) + "\n\n" + watch.add(chat.get("id"), j)) if j["verdict"] != "UNKNOWN" else \
                     "I couldn't check that token right now, so I can't start watching it. Try again in a minute."
@@ -123,7 +123,7 @@ def handle(update: dict) -> str | None:
             out = HELP
         else:
             try:
-                out = format_report(check_text(text[:2000], "auto", lang, 50_000))
+                out = format_report(check_text(text[:2000], "auto", lang, 100))
             except (InputError, ValueError):
                 _, flags, _ = prepare(text[:4000])
                 out = ("I couldn't find a token address in that. " +
@@ -150,5 +150,5 @@ def setup(base: str) -> dict:
 def sweep() -> dict:
     """Re-check watched tokens and message anyone whose token turned."""
     def check(chain, address):
-        return check_text(address, chain, "en", 50_000).model_dump(mode="json")
+        return check_text(address, chain, "en", 100).model_dump(mode="json")
     return watch.run(check, lambda chat, text: _send(chat, text))

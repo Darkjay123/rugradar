@@ -119,7 +119,7 @@ LANGS = ("en", "pcm", *MORE)
 
 def t(key: str, lang: str = "en", **kw) -> str:
     en, pcm = T[key]
-    kw.setdefault("s", "₦")
+    kw.setdefault("s", "$")
     s = pcm if lang == "pcm" else MORE.get(lang, {}).get(key, en)
     return s.format(**kw)
 

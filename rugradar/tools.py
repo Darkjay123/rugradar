@@ -8,6 +8,7 @@ Sources (each one the 'best at' tool from the competitor research):
   open.er-api.com                       - USD to NGN, so pool sizes read in naira
 """
 from __future__ import annotations
+from .evmaddr import checksum
 import time, random
 from urllib.parse import urlparse
 import httpx
@@ -109,6 +110,7 @@ def dexscreener_pairs(chain: str | None, address: str, trace: list) -> list:
     """chain=None returns pairs on every network (used for auto-detect). DexScreener's all-network lookup caps at 30
     pools, so a token copied onto a fork (PulseChain carries every Ethereum address) can crowd out the real network:
     with a network known we ask that network directly."""
+    address = checksum(address)  # DexScreener is case-sensitive: lowercase PEPE returns no pools at all
     def fetch_all():
         data = _get_json(f"https://api.dexscreener.com/latest/dex/tokens/{_q(address, safe='')}")
         return [p for p in ((data or {}).get("pairs") or []) if p.get("chainId") in DEX_CHAIN.values()]

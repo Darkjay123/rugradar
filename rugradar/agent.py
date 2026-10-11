@@ -117,7 +117,7 @@ def build_facts(chain: str, sec: dict | None, pairs: list, now_ms: float, sim=No
     )
 
 
-def money_line(verdict: Verdict, f: TokenFacts, findings, amount: int, lang: str, currency: str = "NGN") -> Money | None:
+def money_line(verdict: Verdict, f: TokenFacts, findings, amount: int, lang: str, currency: str = "USD") -> Money | None:
     sym = tools.CURRENCIES.get(currency, "$")
     M = lambda **kw: Money(currency=currency, symbol=sym.strip(), **kw)
     if verdict == Verdict.unknown:
@@ -309,7 +309,7 @@ def prepare(text: str, chain: str | None = None) -> tuple[str, list[dict], list[
     return clean, message_flags(text), removed
 
 
-def run_text(text: str, chain: str | None = None, lang: str = "en", amount_ngn: int = 50_000, currency: str = "NGN"):
+def run_text(text: str, chain: str | None = None, lang: str = "en", amount_ngn: int = 100, currency: str = "USD"):
     clean, flags, removed = prepare(text, chain)
     flags = message_flags(text, lang)
     trace: list = []
@@ -323,7 +323,7 @@ def run_text(text: str, chain: str | None = None, lang: str = "en", amount_ngn: 
     yield from run(CheckRequest(chain=c, address=a, lang=lang, amount_ngn=amount_ngn, currency=currency), trace=trace, flags=flags, removed=removed)
 
 
-def check_text(text: str, chain: str | None = None, lang: str = "en", amount_ngn: int = 50_000, currency: str = "NGN") -> Report:
+def check_text(text: str, chain: str | None = None, lang: str = "en", amount_ngn: int = 100, currency: str = "USD") -> Report:
     rep = None
     for ev in run_text(text, chain, lang, amount_ngn, currency):
         if ev["type"] == "report":

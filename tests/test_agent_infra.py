@@ -153,7 +153,7 @@ def test_saved_report_drops_private_fields_and_page_escapes():
     assert got and "message_flags" not in got and "removed" not in got and "cost_usd" not in got
     html = render(got, "https://x.test")
     assert "<script>alert(1)" not in html and "&lt;script&gt;" in html
-    assert 'name="robots" content="noindex"' in html and "og:title" in html and "₦50,000" in html
+    assert 'name="robots" content="noindex"' in html and "og:title" in html and "$50,000" in html
 
 
 def test_report_routes():
@@ -213,8 +213,8 @@ def test_money_line_speaks_the_users_currency():
     f = TokenFacts(chain="bsc", has_market_data=True, has_security_data=True, buy_tax=0.0, sell_tax=0.0)
     m = money_line(Verdict.low, f, [], 100, "en", "USD")
     assert m.currency == "USD" and m.symbol == "$" and m.note.startswith("If you put in $100")
-    m = money_line(Verdict.low, f, [], 50000, "en")            # older callers: naira, unchanged
-    assert m.symbol == "₦" and "₦50,000" in m.note
+    m = money_line(Verdict.low, f, [], 100, "en")              # no currency given: US dollars (global default)
+    assert m.symbol == "$" and "$100" in m.note
     assert CheckRequest(chain="bsc", address="0x" + "1" * 40, currency="eur").currency == "EUR"
     assert CheckRequest(chain="bsc", address="0x" + "1" * 40, currency="zzz").currency == "USD"
 

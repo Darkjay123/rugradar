@@ -13,14 +13,14 @@ class CheckRequest(BaseModel):
     chain: str
     address: str
     lang: str = "en"
-    amount_ngn: int = Field(default=50_000, ge=1, le=1_000_000_000_000)  # the amount in `currency` (named before other currencies existed)
-    currency: str = "NGN"
+    amount_ngn: int = Field(default=100, ge=1, le=1_000_000_000_000)  # the amount in `currency` (named before other currencies existed)
+    currency: str = "USD"
 
     @field_validator("currency")
     @classmethod
     def known_currency(cls, v: str) -> str:
         from .tools import CURRENCIES
-        v = (v or "NGN").upper().strip()
+        v = (v or "USD").upper().strip()
         return v if v in CURRENCIES else "USD"
 
     @field_validator("chain")
@@ -110,8 +110,8 @@ class Money(BaseModel):
     amount_ngn: int            # amount in `currency` (field names kept for older clients)
     get_back_ngn: int
     note: str
-    currency: str = "NGN"
-    symbol: str = "₦"
+    currency: str = "USD"
+    symbol: str = "$"
     amount: Optional[int] = None    # same as amount_ngn, clearer name for new clients
     get_back: Optional[int] = None  # same as get_back_ngn
 

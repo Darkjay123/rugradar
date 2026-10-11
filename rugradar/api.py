@@ -57,7 +57,7 @@ def home():
 
 
 @app.get("/api/check", response_model=Report)
-def api_check(request: Request, q: str = "", address: str = "", chain: str = "auto", lang: str = "en", amount: int = 50_000, currency: str = "NGN"):
+def api_check(request: Request, q: str = "", address: str = "", chain: str = "auto", lang: str = "en", amount: int = 100, currency: str = "USD"):
     _limit(request)
     try:
         return check_text((q or address)[:2000], chain, lang, max(1, min(amount, 1_000_000_000_000)), currency)
@@ -66,7 +66,7 @@ def api_check(request: Request, q: str = "", address: str = "", chain: str = "au
 
 
 @app.get("/api/stream")
-def api_stream(request: Request, q: str = "", chain: str = "auto", lang: str = "en", amount: int = 50_000, currency: str = "NGN"):
+def api_stream(request: Request, q: str = "", chain: str = "auto", lang: str = "en", amount: int = 100, currency: str = "USD"):
     """Server-sent events: each source as it answers, then the report. No staring at a spinner."""
     _limit(request)
 
@@ -206,7 +206,7 @@ def bench_run():
     if store.safe(store.hit, "bench:lock", 3000, default=1) != 1:
         return {"ran": False, "why": "ran in the last 50 minutes"}
     resolved = bench.resolve()
-    added = bench.sample(lambda c, a: check_text(a, c, "en", 50_000).model_dump(mode="json"))
+    added = bench.sample(lambda c, a: check_text(a, c, "en", 100).model_dump(mode="json"))
     return {"ran": True, "sampled": added, "resolved": resolved}
 
 
