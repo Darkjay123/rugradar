@@ -47,3 +47,11 @@ def test_pages_served():
     assert cl.get("/og.png").headers["content-type"] == "image/png"
     assert "RugRadar admin" in cl.get("/admin").text
     assert 'og:image" content="https://rugradar-dun.vercel.app/og.png' in cl.get("/").text
+
+
+def test_geo_country():
+    from fastapi.testclient import TestClient
+    from rugradar.api import app
+    c = TestClient(app)
+    assert c.get("/api/geo", headers={"x-vercel-ip-country": "ng"}).json() == {"country": "NG"}
+    assert c.get("/api/geo").json() == {"country": ""}

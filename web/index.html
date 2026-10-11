@@ -349,6 +349,12 @@ function setCur(c,keepAmt,manual){cur=CUR[c]?c:'USD';$('#cur').value=cur;if(manu
 $('#cur').innerHTML=Object.keys(CUR).map(c=>`<option value="${c}">${c}</option>`).join('');
 $('#cur').onchange=e=>setCur(e.target.value,0,true);sl.oninput=()=>setAmt(s2v(+sl.value),true);
 setCur(cur);
+// No saved pick: open in the visitor's local currency. Country comes from the edge; time zone and browser region are the fallback.
+const localCur=()=>{try{const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';const TZ={'Africa/Lagos':'NGN','Africa/Nairobi':'KES','Africa/Accra':'GHS','Africa/Johannesburg':'ZAR','Africa/Cairo':'EGP','Asia/Kolkata':'INR','Asia/Calcutta':'INR','Europe/London':'GBP','Asia/Tokyo':'JPY','Asia/Seoul':'KRW','Asia/Shanghai':'CNY','Asia/Jakarta':'IDR','Asia/Manila':'PHP','Asia/Karachi':'PKR','Asia/Dubai':'AED','Australia/Sydney':'AUD','America/Sao_Paulo':'BRL','America/Mexico_City':'MXN','America/Toronto':'CAD'};if(TZ[tz])return TZ[tz];
+ for(const l of (navigator.languages||[navigator.language||''])){const r=(l.split('-')[1]||'').toUpperCase();if(REG[r])return REG[r]}}catch(e){}return 'USD'};
+(()=>{let saved=null;try{saved=localStorage.getItem('rr_cur2')}catch(e){}if(saved||new URLSearchParams(location.search).get('currency'))return;
+ const apply=c=>{let picked=null;try{picked=localStorage.getItem('rr_cur2')}catch(e){}if(!picked&&c&&CUR[c]&&c!==cur)setCur(c)};
+ fetch('/api/geo',{cache:'no-store'}).then(r=>r.json()).then(j=>apply(REG[j.country]||(j.country?'USD':localCur()))).catch(()=>apply(localCur()))})();
 
 /* spotlight */
 $('#f').addEventListener('pointermove',e=>{const r=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--mx',(e.clientX-r.left)+'px');e.currentTarget.style.setProperty('--my',(e.clientY-r.top)+'px')});

@@ -4,7 +4,7 @@ from collections import defaultdict
 from contextlib import asynccontextmanager
 import json, re, statistics, time, hashlib, hmac
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, StreamingResponse, Response
+from fastapi.responses import JSONResponse, HTMLResponse, StreamingResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 from .models import Report, Verdict, CHAINS
 from .agent import check_text, run_text, resume, InputError
@@ -299,6 +299,13 @@ def bench_stats():
 @app.get("/api/report/{trace_id}")
 def api_report(trace_id: str):
     return _saved(trace_id)
+
+
+@app.get("/api/geo")
+def api_geo(request: Request):
+    """Visitor's country from the edge (no IP stored or returned), so the page can open in their local currency."""
+    c = (request.headers.get("x-vercel-ip-country") or "").upper()[:2]
+    return JSONResponse({"country": c if c.isalpha() else ""}, headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/api/health")
