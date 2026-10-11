@@ -25,6 +25,19 @@ async def lifespan(app):
 
 app = FastAPI(title="RugRadar", version="0.3.0", lifespan=lifespan)
 app.mount("/mcp", mcp_app)
+
+# mcprush paid-listing gate. Inert until MCPRUSH_TOKEN is set in the environment: with it set, calls to
+# /mcp must carry the matching x-mcprush-token header (the token mcprush forwards on every call it
+# counts against a plan). Without the variable the endpoint stays open, so nothing changes for today's users.
+_mcprush_token = os.environ.get("MCPRUSH_TOKEN", "")
+
+@app.middleware("http")
+async def _mcprush_token_gate(request: Request, call_next):
+    if _mcprush_token and request.url.path.rstrip("/").endswith("/mcp"):
+        got = request.headers.get("x-mcprush-token", "")
+        if not hmac.compare_digest(got, _mcprush_token):
+            return JSONResponse({"error": "missing or wrong x-mcprush-token header"}, status_code=401)
+    return await call_next(request)
 _hits: dict[str, list[float]] = defaultdict(list)
 WEB = Path(__file__).resolve().parent.parent / "web" / "index.html"
 WEBDIR = WEB.parent
