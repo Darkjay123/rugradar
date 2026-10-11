@@ -93,6 +93,7 @@ class TokenFacts(BaseModel):
     sim: Optional[dict] = None        # honeypot.is buy/sell simulation (EVM)
     creator: Optional[dict] = None    # GoPlus address-security flags for the deployer wallet
     rugcheck: Optional[dict] = None   # RugCheck summary (Solana)
+    early: Optional[dict] = None      # who bought in the launch window and what they still hold (EVM, early.py)
     ngn_per_usd: Optional[float] = None
     cur_per_usd: Optional[float] = None   # the user's chosen currency per USD
     cur_symbol: Optional[str] = None

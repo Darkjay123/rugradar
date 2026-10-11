@@ -246,6 +246,20 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
         elif big >= 8 or linked >= 30:
             add("INSIDER_NETWORK_SOME", Severity.medium if young else Severity.info, 10 if young else 0, n=f"{max(big, 2):,}")
 
+    # --- Launch-window buyers (EVM): bundled/sniper buys in the pool's first block, and how much the early crowd still holds
+    eb = f.early or {}
+    if eb.get("buyers"):
+        crowd, fb, fb_pct = _pct(eb.get("held_pct")), int(eb.get("first_block_buyers") or 0), _pct(eb.get("first_block_pct")) or 0
+        if crowd is not None and crowd >= 0.25:
+            add("EARLY_CROWD", Severity.high if young else Severity.medium, 20 if young else 10, pct=f"{crowd:.0%}")
+        elif fb >= 3 and fb_pct >= 0.05:
+            still = crowd is not None and crowd >= 0.10
+            add("EARLY_BUNDLE", Severity.high if (still and young) else Severity.medium, 20 if (still and young) else 10,
+                n=f"{fb:,}", pct=f"{fb_pct:.0%}",
+                held=t("EARLY_HELD", lang, pct=f"{crowd:.0%}") if still else (t("EARLY_SOLD", lang) if crowd is not None and crowd < 0.02 else ""))
+        elif crowd is not None and crowd >= 0.10:
+            add("EARLY_CROWD", Severity.medium if young else Severity.info, 10 if young else 0, pct=f"{crowd:.0%}")
+
     # --- Who's behind it: a wallet on ScamSniffer's drainer/scam list owns, created or holds a big share of it
     from .blocklists import scam_address
     behind = [s.get("owner_address"), s.get("creator_address")] + [h.get("address") for h in (s.get("holders") or [])[:10]]

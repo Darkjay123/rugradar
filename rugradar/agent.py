@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as
 from .models import CheckRequest, Report, TokenFacts, Verdict, Money, CHAINS
 from .native import ORDERBOOK
 from .chains import NAMES, GOPLUS, tier, canon
-from . import sim as sim_mod, solsim, tonsim
+from . import sim as sim_mod, solsim, tonsim, early as early_mod
 from . import tools, scoring, explain as ex, parse, memory, store
 from .redact import redact, message_flags
 from .i18n import t
@@ -22,11 +22,13 @@ RUN_BUDGET_S = float(os.environ.get("RUGRADAR_RUN_BUDGET_S", "20"))  # whole-che
 SOURCE_NAMES = {"goplus": "GoPlus contract scan", "honeypot_sim": "Honeypot.is test trade", "dexscreener": "DexScreener market data",
                 "creator_wallet": "creator wallet history", "rugcheck": "RugCheck report",
                 "jupiter": "Jupiter live sell quote", "native": "the network's own on-chain data",
-                "sell_test": "RugRadar test sale from real buyers' wallets"}
+                "sell_test": "RugRadar test sale from real buyers' wallets",
+                "early_buyers": "launch-window buyers read from the chain"}
 STEP_LABELS = {"goplus": "Scanning the contract code", "dexscreener": "Checking the market and pool",
                "honeypot_sim": "Running a test buy and sell", "rugcheck": "Pulling the Solana risk report",
                "fx": "Getting today's exchange rate", "creator_wallet": "Checking the creator's wallet history",
-               "jupiter": "Getting a live quote to sell it back", "sell_test": "Testing a sale from real buyers' wallets"}
+               "jupiter": "Getting a live quote to sell it back", "sell_test": "Testing a sale from real buyers' wallets",
+               "early_buyers": "Checking who bought in the first minutes after launch"}
 
 
 class InputError(ValueError):
@@ -89,7 +91,7 @@ def _market(facts, sec, rc) -> dict:
             "sell_test_failed": (facts.sim or {}).get("holders_failed") if (facts.sim or {}).get("ok") else None}
 
 
-def build_facts(chain: str, sec: dict | None, pairs: list, now_ms: float, sim=None, creator=None, rc=None, fx=None, previous=None, exit=None) -> TokenFacts:
+def build_facts(chain: str, sec: dict | None, pairs: list, now_ms: float, sim=None, creator=None, rc=None, fx=None, previous=None, exit=None, early=None) -> TokenFacts:
     sec = sec or {}
     best = max(pairs, key=lambda p: (p.get("liquidity") or {}).get("usd") or 0) if pairs else None
     # token age = its OLDEST pool. A pump.fun token that just graduated gets a fresh PumpSwap pool, but it isn't new.
@@ -113,7 +115,7 @@ def build_facts(chain: str, sec: dict | None, pairs: list, now_ms: float, sim=No
         price_change_h24=_f(((best or {}).get("priceChange") or {}).get("h24")),
         contract_scannable=chain in GOPLUS or bool(sec),
         pool_addresses=[p["pairAddress"] for p in pairs if p.get("pairAddress")] + list((rc or {}).get("pools") or []),
-        exit=exit,
+        exit=exit, early=early,
     )
 
 
@@ -147,7 +149,7 @@ def _slim_pairs(pairs):
 
 
 def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=None, fx=None, now_ms=None,
-        offline=False, trace=None, trace_id=None, flags=None, removed=None, use_memory=None, previous=None, exit=None):
+        offline=False, trace=None, trace_id=None, flags=None, removed=None, use_memory=None, previous=None, exit=None, early=None):
     """Yields {"type": "step"|"report", ...}. Tool outputs can be injected (evals replay data with offline=True)."""
     trace_id, t0, trace = trace_id or uuid.uuid4().hex[:12], time.time(), trace if trace is not None else []
     now_ms = now_ms or time.time() * 1000
@@ -207,6 +209,21 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
             yield {"type": "step", "tool": "creator_wallet", "label": STEP_LABELS["creator_wallet"], "status": "started"}
             creator = step("creator_wallet", tools.creator_check, req.chain, got["sec"].get("creator_address"), trace)
             yield {"type": "step", "tool": "creator_wallet", "label": STEP_LABELS["creator_wallet"], "status": "done" if creator else "no data"}
+        if early is None and early_mod.supported(req.chain) and got["pairs"] and req.address.startswith("0x") \
+                and time.time() - t0 < RUN_BUDGET_S - 6:
+            yield {"type": "step", "tool": "early_buyers", "label": STEP_LABELS["early_buyers"], "status": "started"}
+            left = min(8.0, RUN_BUDGET_S - 5 - (time.time() - t0))
+
+            def _early():
+                t1 = time.time()
+                v = early_mod.early_buyers(req.chain, req.address, got["pairs"], budget_s=left)
+                trace.append({"tool": "early_buyers", "cached": False, "ms": int((time.time() - t1) * 1000), "found": bool(v and v.get("buyers"))})
+                return v
+            try:
+                early = step("early_buyers", _early)
+            except Exception:
+                early = None
+            yield {"type": "step", "tool": "early_buyers", "label": STEP_LABELS["early_buyers"], "status": "done" if early and early.get("buyers") else "no data"}
         if got["sim"] is None and req.chain in sim_mod.RPCS and got["pairs"] and req.address.startswith("0x") \
                 and time.time() - t0 < RUN_BUDGET_S - 4:
             yield {"type": "step", "tool": "sell_test", "label": STEP_LABELS["sell_test"], "status": "started"}
@@ -232,7 +249,7 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
 
     prev = previous if previous is not None else (memory.last(req.chain, req.address) if use_memory else None)
     facts = build_facts(req.chain, got["sec"], got["pairs"] or [], now_ms, got["sim"], creator, got["rc"], got["fx"], prev,
-                        dict(exit, ngn=req.amount_ngn) if exit else None)
+                        dict(exit, ngn=req.amount_ngn) if exit else None, early=early)
     facts.cur_per_usd, facts.cur_symbol = cur_rate, tools.CURRENCIES.get(req.currency, "$")
     verdict, score, findings, facts = scoring.assess(facts, req.address, req.lang)
     if timed_out and verdict == Verdict.low:  # never call it low risk on half the evidence
@@ -247,7 +264,8 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
         used = [n for k, n in SOURCE_NAMES.items() if {"goplus": got["sec"] if req.chain in GOPLUS else None,
                                                       "native": got["sec"] if req.chain not in GOPLUS else None,
                                                       "sell_test": got["sim"] if (got["sim"] or {}).get("source") == "rugradar" else None, "honeypot_sim": got["sim"], "dexscreener": got["pairs"],
-                                                      "creator_wallet": creator, "rugcheck": got["rc"], "jupiter": exit}[k]]
+                                                      "creator_wallet": creator, "rugcheck": got["rc"], "jupiter": exit,
+                                                      "early_buyers": early if (early or {}).get("buyers") else None}[k]]
     tried = list(dict.fromkeys(SOURCE_NAMES[s["tool"]] for s in trace if s.get("tool") in SOURCE_NAMES and not s.get("skipped")))
     coverage = None if offline else {"read": len(set(used)), "missing": [n for n in tried if n not in used]}
     label = {"LOW_RISK": "Low risk", "CAUTION": "Be careful", "HIGH_RISK": "HIGH RISK", "UNKNOWN": "Couldn't check"}[verdict.value]
@@ -272,7 +290,7 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
         memory.finish_run(trace_id, {"req": req.model_dump(), "verdict": verdict.value, "score": score,
                                      "codes": [f.code for f in findings], "summary": summary, "explained_by": by,
                                      "fixture": {"chain": req.chain, "address": req.address, "sec": got["sec"], "pairs": _slim_pairs(got["pairs"]),
-                                                 "sim": got["sim"], "rc": got["rc"], "creator": creator, "fx": got["fx"], "exit": exit, "recorded_at_ms": now_ms}})
+                                                 "sim": got["sim"], "rc": got["rc"], "creator": creator, "fx": got["fx"], "exit": exit, "early": early, "recorded_at_ms": now_ms}})
         memory.save_report(trace_id, rep.model_dump(mode="json"))
         record_stats(rep, explain_step)
         try:
