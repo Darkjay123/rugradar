@@ -148,3 +148,9 @@ def safe(fn, *a, default=None, **k):
         return fn(*a, **k)
     except Exception:
         return default
+
+
+def expire(key: str, seconds: int):
+    """Let a key age out (Upstash only; the SQLite dev store just keeps it)."""
+    if backend() == "upstash":
+        return _redis("EXPIRE", key, seconds)

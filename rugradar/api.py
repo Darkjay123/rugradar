@@ -2,14 +2,14 @@ import os
 from pathlib import Path
 from collections import defaultdict
 from contextlib import asynccontextmanager
-import json, re, statistics, time
+import json, re, statistics, time, hashlib, hmac
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, StreamingResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 from .models import Report, Verdict, CHAINS
 from .agent import check_text, run_text, resume, InputError
 from .redact import redact
-from . import store, memory
+from . import store, memory, visits
 from .page import render as render_page
 from . import telegram
 from .agent import SHARE_BASE
@@ -27,6 +27,10 @@ app = FastAPI(title="RugRadar", version="0.3.0", lifespan=lifespan)
 app.mount("/mcp", mcp_app)
 _hits: dict[str, list[float]] = defaultdict(list)
 WEB = Path(__file__).resolve().parent.parent / "web" / "index.html"
+WEBDIR = WEB.parent
+# Owner key for /admin. Only its SHA-256 lives here; the key itself was handed to the owner privately.
+# Setting ADMIN_TOKEN in the environment also works (and is what /api/feedback/export already uses).
+ADMIN_SHA256 = os.environ.get("ADMIN_KEY_SHA256", "01a7a17793441d5054fc48aea784f2cb5de23338b1383179c0edc86a74ad842b")
 
 
 def _limit(request: Request, n: int = 20, scope: str = "check"):
@@ -45,6 +49,24 @@ def _limit(request: Request, n: int = 20, scope: str = "check"):
         raise HTTPException(429, "Too many checks. Try again in a minute.")
 
 
+def _ip(request: Request) -> str:
+    h = request.headers
+    return (h.get("x-vercel-forwarded-for") or h.get("x-real-ip") or h.get("x-forwarded-for", "")).split(",")[0].strip() \
+        or (request.client.host if request.client else "?")
+
+
+def _admin(request: Request):
+    """Bearer key checked in constant time. Wrong keys are rate limited so the key can't be guessed."""
+    got = (request.headers.get("authorization") or "").removeprefix("Bearer ").strip()
+    env = os.environ.get("ADMIN_TOKEN")
+    ok = bool(got) and (hmac.compare_digest(hashlib.sha256(got.encode()).hexdigest(), ADMIN_SHA256)
+                        or (bool(env) and hmac.compare_digest(got, env)))
+    if not ok:
+        if (store.safe(store.hit, f"rl:adminfail:{_ip(request)}", 900, default=0) or 0) > 10:
+            raise HTTPException(429, "Too many wrong keys. Try again in 15 minutes.")
+        raise HTTPException(401, "admin only")
+
+
 def _bad(e):
     if isinstance(e, ValidationError):
         return e.errors()[0]["msg"].replace("Value error, ", "")
@@ -54,6 +76,65 @@ def _bad(e):
 @app.get("/", response_class=HTMLResponse)
 def home():
     return WEB.read_text()
+
+
+@app.get("/og.png")
+def og_image():
+    return Response((WEBDIR / "og.png").read_bytes(), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_page():
+    return HTMLResponse((WEBDIR / "admin.html").read_text(), headers={"X-Robots-Tag": "noindex", "Cache-Control": "no-store"})
+
+
+class Visit(BaseModel):
+    path: str = Field(default="/", max_length=200)
+    ref: str = Field(default="", max_length=500)
+
+
+@app.post("/api/v", status_code=204)
+def api_visit(request: Request, v: Visit):
+    """Page-view beacon from the site's own pages. No cookies; see rugradar/visits.py."""
+    if (store.safe(store.hit, f"rl:v:{_ip(request)}:{int(time.time() // 60)}", 90, default=1) or 1) <= 60:
+        h = request.headers
+        store.safe(visits.record, _ip(request), h.get("user-agent", ""), v.path, v.ref,
+                   h.get("x-vercel-ip-country", ""), (h.get("host") or "").removeprefix("www."))
+    return Response(status_code=204)
+
+
+@app.get("/api/admin/stats")
+def api_admin_stats(request: Request, days: int = 30):
+    _admin(request)
+    days = max(1, min(days, 90))
+    since = time.time() - days * 86400
+    runs = store.safe(store.items, "stats:runs", 2000, default=[]) or []
+    per_day: dict[str, int] = {}
+    mix = {v.value: 0 for v in Verdict}
+    for r in runs:
+        if r.get("ts", 0) >= since:
+            d = visits.day(r["ts"])
+            per_day[d] = per_day.get(d, 0) + 1
+            if r.get("verdict") in mix:
+                mix[r["verdict"]] += 1
+    recent = [r for r in runs[:30] if r.get("trace_id")]
+    reps = store.safe(store.mget, [f"rep:{r['trace_id']}" for r in recent], default=[]) or [None] * len(recent)
+    checks = [{"ts": r.get("ts"), "verdict": r.get("verdict"), "ms": r.get("ms"), "trace_id": r["trace_id"],
+               "token": " ".join(x for x in [(p or {}).get("name") or "", f"${(p or {}).get('symbol')}" if (p or {}).get("symbol") else ""] if x)[:40],
+               "chain": (p or {}).get("chain_name") or (p or {}).get("chain"), "score": (p or {}).get("score"),
+               "saved": bool(p)} for r, p in zip(recent, reps)]
+    fb = store.safe(store.items, "feedback", 50, default=[]) or []
+    up, down = store.safe(store.get, "fb:up", default=0) or 0, store.safe(store.get, "fb:down", default=0) or 0
+    v = store.safe(visits.summary, days, default={"series": [], "top": {}}) or {"series": [], "top": {}}
+    for row in v["series"]:
+        row["checks"] = per_day.get(row["day"], 0)
+    return {"generated_at": time.time(), "days": days, "store": store.backend(),
+            "totals": {"checks_all_time": int(store.safe(store.get, "stats:total", default=0) or 0),
+                       "checks": sum(per_day.values()), "views": sum(r["views"] for r in v["series"]),
+                       "visitors": sum(r["visitors"] for r in v["series"]),
+                       "telegram_bot": telegram.bot_username()},
+            "series": v["series"], "top": v["top"], "verdicts": mix, "recent_checks": checks,
+            "feedback": {"up": up, "down": down, "recent": [{k: x.get(k) for k in ("ts", "vote", "got", "expected", "note", "trace_id", "summary")} for x in fb[:25]]}}
 
 
 @app.get("/api/check", response_model=Report)
@@ -116,9 +197,7 @@ def api_feedback(request: Request, fb: Feedback):
 @app.get("/api/feedback/export")
 def api_feedback_export(request: Request, n: int = 500):
     """For evals/promote_feedback.py. Needs the ADMIN_TOKEN header so feedback isn't public."""
-    tok = os.environ.get("ADMIN_TOKEN")
-    if not tok or request.headers.get("authorization") != f"Bearer {tok}":
-        raise HTTPException(401, "admin only")
+    _admin(request)
     return store.safe(store.items, "feedback", min(n, 5000), default=[])
 
 
