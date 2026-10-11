@@ -129,7 +129,7 @@ def api_admin_stats(request: Request, days: int = 30):
     for row in v["series"]:
         row["checks"] = per_day.get(row["day"], 0)
     return {"generated_at": time.time(), "days": days, "store": store.backend(),
-            "totals": {"checks_all_time": int(store.safe(store.get, "stats:total", default=0) or 0),
+            "totals": {"checks_all_time": max(len(runs), int(store.safe(store.get, "stats:total", default=0) or 0)),
                        "checks": sum(per_day.values()), "views": sum(r["views"] for r in v["series"]),
                        "visitors": sum(r["visitors"] for r in v["series"]),
                        "telegram_bot": telegram.bot_username()},
