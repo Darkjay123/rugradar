@@ -144,7 +144,7 @@ def _es(params: dict):
         return None
     if str(j.get("status")) == "1":
         return j
-    _LAST_ES_MSG = str(j.get("message") or j.get("result") or "rejected")[:120]
+    _LAST_ES_MSG = str(j.get("result") or j.get("message") or "rejected")[:120]
     return None
 
 
