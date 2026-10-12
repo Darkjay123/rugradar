@@ -133,9 +133,19 @@ def _get(url: str):
     return r.json()
 
 
+_LAST_ES_MSG = ""
+
 def _es(params: dict):
-    j = _get(f"{V2_URL}?{'&'.join(f'{k}={v}' for k, v in params.items())}&apikey={ETHERSCAN_KEY}")
-    return j if str(j.get("status")) == "1" else None
+    global _LAST_ES_MSG
+    try:
+        j = _get(f"{V2_URL}?{'&'.join(f'{k}={v}' for k, v in params.items())}&apikey={ETHERSCAN_KEY}")
+    except Exception:
+        _LAST_ES_MSG = "request failed"
+        return None
+    if str(j.get("status")) == "1":
+        return j
+    _LAST_ES_MSG = str(j.get("message") or j.get("result") or "rejected")[:120]
+    return None
 
 
 def _token_holders_es(chain: str, token: str, limit: int = MAX_WALLETS) -> list[dict] | None:
@@ -250,11 +260,13 @@ def evm_trace(chain: str, token: str, holders: list[dict] | None) -> dict | None
     if not ETHERSCAN_KEY and not base:
         return None
     if not holders:
+        global _LAST_ES_MSG
+        _LAST_ES_MSG = ""
         holders = _token_holders_es(chain, token) if ETHERSCAN_KEY else None
         if not holders:
             holders = _holders_from_transfers(chain, token) if ETHERSCAN_KEY else None
         if not holders:
-            return None
+            return {"checked": 0, "skipped": f"no holders: {_LAST_ES_MSG or 'none available'}"}
     wallets = [(str(h["address"]).lower(), float(h["percent"])) for h in holders[:MAX_WALLETS] if h.get("address")]
 
     def trace_one(hw):

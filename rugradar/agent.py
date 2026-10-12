@@ -288,6 +288,8 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
                                                       "bundle_trace": bundle if (bundle or {}).get("checked") else None}[k]]
     tried = list(dict.fromkeys(SOURCE_NAMES[s["tool"]] for s in trace if s.get("tool") in SOURCE_NAMES and not s.get("skipped")))
     coverage = None if offline else {"read": len(set(used)), "missing": [n for n in tried if n not in used]}
+    if coverage and bundle and bundle.get("skipped") and not bundle.get("checked"):
+        coverage["note"] = f"funding graph skipped: {str(bundle['skipped'])[:150]}"
     label = {"LOW_RISK": "Low risk", "CAUTION": "Be careful", "HIGH_RISK": "HIGH RISK", "UNKNOWN": "Couldn't check"}[verdict.value]
     top = findings[0].plain if findings and findings[0].points else ""
     share_url = f"{SHARE_BASE}/r/{trace_id}" if not offline and trace_id else None
