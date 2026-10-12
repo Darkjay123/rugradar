@@ -28,7 +28,10 @@ from .chains import GOPLUS
 FRESH_MS = 3 * 86_400_000          # wallets younger than 3 days
 MAX_WALLETS = 12
 TRANSFER_PAGE = 10000  # Etherscan per-page cap for tokentx
-TRANSFER_PAGES = 3     # 30k transfers of full history; beyond that we skip, never guess                   # trace at most the top 12 holders
+TRANSFER_PAGES = 3     # 30k transfers of full history; beyond that we skip, never guess
+ANKR_IDS = {"ethereum": "eth", "bsc": "bsc", "polygon": "polygon", "base": "base", "arbitrum": "arbitrum",
+            "optimism": "optimism", "avalanche": "avalanche", "fantom": "fantom", "zksync": "zksync",
+            "linea": "linea", "scroll": "scroll", "gnosis": "gnosis"}     # 30k transfers of full history; beyond that we skip, never guess                   # trace at most the top 12 holders
 OLD_WALLET_TXS = 1000              # 1000+ transactions = old and active, not a fresh sybil
 EXCHANGE_SOL = 5_000               # a funder holding this much SOL/native is an exchange hot wallet
 V2_URL = "https://api.etherscan.io/v2/api"
@@ -57,7 +60,8 @@ BLOCKSCOUT = {"ethereum": "https://eth.blockscout.com", "base": "https://base.bl
               "optimism": "https://optimism.blockscout.com", "arbitrum": "https://arbitrum.blockscout.com",
               "pulsechain": "https://api.scan.pulsechain.com"}
 
-ETHERSCAN_KEY = os.environ.get("ETHERSCAN_API_KEY", "")
+ETHERSCAN_KEY = os.environ.get("ETHERSCAN_API_KEY", "").strip()
+ANKR_KEY = os.environ.get("ANKR_API_KEY", "").strip()
 
 
 # --------------------------------------------------------------------------- pure logic (no I/O)
@@ -255,6 +259,87 @@ def _holders_from_transfers(chain: str, token: str) -> list[dict] | None:
     return [{"address": a, "percent": str(bal[a] / supply)} for a in top if bal[a] / supply > 0] or None
 
 
+ANKR_URL = "https://rpc.ankr.com/multichain"
+
+
+def _ankr_call(method: str, params: dict):
+    if not ANKR_KEY:
+        return None
+    r = _C.post(ANKR_URL, json={"jsonrpc": "2.0", "method": method, "params": params, "id": 1},
+                headers={"x-api-key": ANKR_KEY}, timeout=15)
+    r.raise_for_status()
+    j = r.json()
+    return (j or {}).get("result") if isinstance(j, dict) else None
+
+
+def _holders_from_ankr(chain: str, token: str) -> list[dict] | None:
+    """Top holders via Ankr's Advanced API (free tier), for chains Etherscan's free plan blocks."""
+    try:
+        res = _ankr_call("ankr_getTokenHolders", {
+            "blockchainContract": [{"blockchain": ANKR_IDS[chain], "contractAddress": token.lower()}],
+            "pageSize": MAX_WALLETS, "desc": True})
+    except Exception:
+        return None
+    holders = (res or {}).get("holders") if isinstance(res, dict) else None
+    if not holders:
+        return None
+    supply = _supply_via_rpc(chain, token)
+    out = []
+    for h in holders:
+        try:
+            bal = float(h.get("balance"))
+            addr = str(h.get("holderAddress") or "").lower()
+        except (TypeError, ValueError):
+            continue
+        if not addr or bal <= 0:
+            continue
+        pct = bal / supply if supply else 0.0
+        out.append({"address": addr, "percent": str(pct)})
+    return out or None
+
+
+def _supply_via_rpc(chain: str, token: str):
+    """totalSupply() + decimals() over the chain's public RPCs, so percent needs no paid API."""
+    try:
+        from .native import EVM
+        rpcs = (EVM.get(chain) or ("", ))[0]
+    except Exception:
+        rpcs = []
+    for u in rpcs:
+        try:
+            r = _C.post(u, json=[{"jsonrpc": "2.0", "id": 1, "method": "eth_call",
+                                  "params": [{"to": token.lower(), "data": "0x18160ddd"}, "latest"]},
+                                 {"jsonrpc": "2.0", "id": 2, "method": "eth_call",
+                                  "params": [{"to": token.lower(), "data": "0x313ce567"}, "latest"]}],
+                        timeout=10)
+            rr = r.json()
+            raw = int((rr[0].get("result") or "0x0"), 16)
+            dec = int((rr[1].get("result") or "0x12"), 16)
+            return raw / (10 ** dec) if raw else 0.0
+        except Exception:
+            continue
+    return 0.0
+
+
+def _first_inbound_ankr(chain: str, wallet: str) -> dict:
+    w = wallet.lower()
+    try:
+        res = _ankr_call("ankr_getTransactionsByAddress",
+                         {"address": w, "blockchain": ANKR_IDS[chain], "desc": False, "pageSize": 100})
+    except Exception:
+        return {"wallet": w, "skipped": "trace-error"}
+    txs = (res or {}).get("transactions") if isinstance(res, dict) else None
+    if not txs:
+        return {"wallet": w, "skipped": "no-history"}
+    for tx in txs:
+        try:
+            if str(tx.get("to") or "").lower() == w and float(tx.get("value") or 0) > 0:
+                return {"wallet": w, "funder": str(tx.get("from") or "").lower(), "firstAt": int(tx.get("timestamp")) * 1000}
+        except (TypeError, ValueError):
+            continue
+    return {"wallet": w, "skipped": "no-history"}
+
+
 def evm_trace(chain: str, token: str, holders: list[dict] | None) -> dict | None:
     base = BLOCKSCOUT.get(chain)
     if not ETHERSCAN_KEY and not base:
@@ -265,6 +350,8 @@ def evm_trace(chain: str, token: str, holders: list[dict] | None) -> dict | None
         holders = _token_holders_es(chain, token) if ETHERSCAN_KEY else None
         if not holders:
             holders = _holders_from_transfers(chain, token) if ETHERSCAN_KEY else None
+        if not holders:
+            holders = _holders_from_ankr(chain, token) if (ANKR_KEY and chain in ANKR_IDS) else None
         if not holders:
             return {"checked": 0, "skipped": f"no holders: {_LAST_ES_MSG or 'none available'}"}
     wallets = [(str(h["address"]).lower(), float(h["percent"])) for h in holders[:MAX_WALLETS] if h.get("address")]
@@ -277,7 +364,13 @@ def evm_trace(chain: str, token: str, holders: list[dict] | None) -> dict | None
                 if t.get("funder"):
                     return t
             if ETHERSCAN_KEY:
-                return _first_inbound_es(chain, w)
+                t = _first_inbound_es(chain, w)
+                if t.get("funder"):
+                    return t
+            if ANKR_KEY and chain in ANKR_IDS:
+                t = _first_inbound_ankr(chain, w)
+                if t.get("funder"):
+                    return t
             return {"wallet": w, "skipped": "no-history"}
         except Exception:
             return {"wallet": w, "skipped": "trace-error"}
@@ -413,7 +506,7 @@ def ready(chain: str, has_holders: bool) -> bool:
     if chain == "solana":
         return bool(has_holders)
     if chain in CHAINID:
-        return bool(ETHERSCAN_KEY or chain in BLOCKSCOUT) and (has_holders or bool(ETHERSCAN_KEY))
+        return bool(ETHERSCAN_KEY or ANKR_KEY or chain in BLOCKSCOUT) and (has_holders or bool(ETHERSCAN_KEY or ANKR_KEY))
     return False
 
 

@@ -1,4 +1,5 @@
 """Pure-logic tests for the bundle clusterer (port of the module's cluster.test.ts)."""
+import pytest
 from rugradar.bundles import build_report, cluster_holders, linkable_funders, score_factors
 
 PCT = {"a": 0.06, "b": 0.05, "c": 0.04, "d": 0.30}
@@ -65,3 +66,30 @@ class TestScoreFactors:
     def test_skipped_wallets_are_not_counted(self):
         r = build_report([trace("a", skipped="old-wallet"), trace("b", "X"), trace("c", "X"), trace("d")], PCT)
         assert r["checked"] == 3
+
+
+class TestAnkrHolders:
+    def _run(self, holders, supply):
+        import rugradar.bundles as b
+        b.ANKR_KEY = "k"
+        monkey = pytest.MonkeyPatch()
+        monkey.setattr(b, "_ankr_call", lambda m, p: {"holders": holders})
+        monkey.setattr(b, "_supply_via_rpc", lambda c, t: supply)
+        try:
+            return b._holders_from_ankr("bsc", "0x" + "a" * 40)
+        finally:
+            monkey.undo()
+
+    def test_parses_holders(self):
+        hs = self._run([{"holderAddress": "0x" + "b" * 40, "balance": "500.0"},
+                        {"holderAddress": "0x" + "c" * 40, "balance": "300.0"}], supply=1000.0)
+        assert hs and hs[0]["address"] == "0x" + "b" * 40 and float(hs[0]["percent"]) == 0.5
+
+    def test_zero_supply_gives_zero_percent_but_keeps_wallets(self):
+        hs = self._run([{"holderAddress": "0x" + "b" * 40, "balance": "12.0"}], supply=0.0)
+        assert hs and float(hs[0]["percent"]) == 0.0
+
+    def test_bad_rows_skipped(self):
+        hs = self._run([{"holderAddress": "0x" + "b" * 40, "balance": "x"},
+                        {"balance": "5"}], supply=10.0)
+        assert hs == [] or hs is None
