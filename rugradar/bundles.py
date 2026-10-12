@@ -26,7 +26,9 @@ from .chains import GOPLUS
 
 # --- thresholds, straight from CrawlHive ---
 FRESH_MS = 3 * 86_400_000          # wallets younger than 3 days
-MAX_WALLETS = 12                   # trace at most the top 12 holders
+MAX_WALLETS = 12
+TRANSFER_PAGE = 10000  # Etherscan per-page cap for tokentx
+TRANSFER_PAGES = 3     # 30k transfers of full history; beyond that we skip, never guess                   # trace at most the top 12 holders
 OLD_WALLET_TXS = 1000              # 1000+ transactions = old and active, not a fresh sybil
 EXCHANGE_SOL = 5_000               # a funder holding this much SOL/native is an exchange hot wallet
 V2_URL = "https://api.etherscan.io/v2/api"
@@ -196,12 +198,61 @@ def _first_inbound_blockscout(base: str, wallet: str) -> dict:
     return {"wallet": wallet, "funder": str((first.get("from") or {}).get("hash") or "").lower(), "firstAt": ts}
 
 
+def _holders_from_transfers(chain: str, token: str) -> list[dict] | None:
+    """Exact top holders rebuilt from the token's full transfer history.
+
+    tokenholderlist is a PRO endpoint on Etherscan, so on the free key this is the
+    real way to get holders on chains without a Blockscout explorer. Works when the
+    whole history fits in TRANSFER_PAGES pages, which covers every young token, the
+    ones this check exists for. Anything bigger is skipped rather than guessed.
+    """
+    cid = CHAINID[chain]
+    page, rows = 1, []
+    while True:
+        j = _es({"chainid": cid, "module": "account", "action": "tokentx",
+                 "contractaddress": token.lower(), "page": page, "offset": TRANSFER_PAGE, "sort": "asc"})
+        chunk = (j or {}).get("result") if isinstance(j, dict) else None
+        if not isinstance(chunk, list):
+            return None
+        rows.extend(chunk)
+        if len(chunk) < TRANSFER_PAGE:
+            break
+        if page >= TRANSFER_PAGES:
+            return None
+        page += 1
+    if not rows:
+        return None
+    bal: dict[str, int] = {}
+    for r in rows:
+        try:
+            v = int(r.get("value") or 0)
+        except (TypeError, ValueError):
+            continue
+        f = str(r.get("from") or "").lower()
+        t = str(r.get("to") or "").lower()
+        if not f or not t or f == t:
+            continue
+        bal[f] = bal.get(f, 0) - v
+        bal[t] = bal.get(t, 0) + v
+    sup = _es({"chainid": cid, "module": "token", "action": "tokensupply", "contractaddress": token.lower()})
+    try:
+        supply = float(sup.get("result")) if sup else 0.0
+    except (TypeError, ValueError):
+        supply = 0.0
+    if supply <= 0:
+        return None
+    top = sorted((a for a, v in bal.items() if v > 0), key=lambda a: bal[a], reverse=True)[:MAX_WALLETS]
+    return [{"address": a, "percent": str(bal[a] / supply)} for a in top if bal[a] / supply > 0] or None
+
+
 def evm_trace(chain: str, token: str, holders: list[dict] | None) -> dict | None:
     base = BLOCKSCOUT.get(chain)
     if not ETHERSCAN_KEY and not base:
         return None
     if not holders:
         holders = _token_holders_es(chain, token) if ETHERSCAN_KEY else None
+        if not holders:
+            holders = _holders_from_transfers(chain, token) if ETHERSCAN_KEY else None
         if not holders:
             return None
     wallets = [(str(h["address"]).lower(), float(h["percent"])) for h in holders[:MAX_WALLETS] if h.get("address")]
