@@ -260,6 +260,17 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
         elif crowd is not None and crowd >= 0.10:
             add("EARLY_CROWD", Severity.medium if young else Severity.info, 10 if young else 0, pct=f"{crowd:.0%}")
 
+    # --- Who funded the top holders: one actor buying through many wallets (CrawlHive-style funding-graph trace)
+    b = f.bundle or {}
+    cl = next(iter(b.get("clusters") or []), None)
+    fp = _pct((b.get("fresh") or {}).get("pct"))
+    if cl and (cl.get("pct", 0) >= 0.10 or cl.get("wallets", 0) >= 5):
+        add("BUNDLED", Severity.high if young else Severity.medium, 25, n=f"{cl['wallets']:,}", pct=f"{cl['pct']:.0%}")
+    elif cl and (cl.get("pct", 0) >= 0.04 or cl.get("wallets", 0) >= 3):
+        add("LINKED_WALLETS", Severity.medium if young else Severity.info, 10 if young else 0, n=f"{cl['wallets']:,}", pct=f"{cl['pct']:.0%}")
+    if fp is not None and fp >= 0.15:
+        add("FRESH_WALLETS", Severity.medium if young else Severity.info, 10 if young else 0, n=f"{(b.get('fresh') or {}).get('wallets', 0):,}", pct=f"{fp:.0%}")
+
     # --- Who's behind it: a wallet on ScamSniffer's drainer/scam list owns, created or holds a big share of it
     from .blocklists import scam_address
     behind = [s.get("owner_address"), s.get("creator_address")] + [h.get("address") for h in (s.get("holders") or [])[:10]]

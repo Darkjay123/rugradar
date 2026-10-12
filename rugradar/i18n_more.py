@@ -81,6 +81,12 @@ MORE = {
  "THIN_EXIT": "Le pool est si petit qu'acheter pour {s}{a} et revendre aussitôt fait perdre environ {pct}, avant même que le prix bouge.",
  "NO_SELL_ROUTE": "Jupiter, le principal routeur d'échange de Solana, vous le vendra, mais n'a trouvé aucun moyen de le revendre pour l'instant.",
  "MONEY_ZERO": "Si vous mettez {s}{a}, vous ne pourrez très probablement rien récupérer.",
+ "BUNDLED": "Les {n} plus gros détenteurs de ce token ont tous été financés par la même source et détiennent ensemble {pct} de l'offre. Une seule personne (ou un bot) a acheté via de nombreux portefeuilles à la fois, un montage pour simuler une vraie demande avant un dump coordonné.",
+ "LINKED_WALLETS": "Un groupe de {n} plus gros détenteurs ({pct} de l'offre) partagent le même financeur : une partie des achats vient peut-être d'une seule personne utilisant plusieurs portefeuilles.",
+ "FRESH_WALLETS": "{n} portefeuilles créés au cours des 3 derniers jours détiennent déjà {pct} de l'offre. Des portefeuilles tout neufs qui achètent ensemble, c'est comme les lancements coordonnés simulent une fausse demande.",
+ "BUNDLED": "Les {n} plus gros détenteurs de ce token ont tous été financés par la même source et détiennent ensemble {pct} de l'offre. Une seule personne (ou un bot) a acheté via de nombreux portefeuilles à la fois, un montage pour simuler une vraie demande avant un dump coordonné.",
+ "LINKED_WALLETS": "Un groupe de {n} plus gros détenteurs ({pct} de l'offre) partagent le même financeur : une partie des achats vient peut-être d'une seule personne utilisant plusieurs portefeuilles.",
+ "FRESH_WALLETS": "{n} portefeuilles créés au cours des 3 derniers jours détiennent déjà {pct} de l'offre. Des portefeuilles tout neufs qui achètent ensemble, c'est comme les lancements coordonnés simulent une fausse demande."
 },
 "es": {
  "INSIDER_NETWORK": "{n} billeteras que compraron este token están conectadas entre sí: las financió la misma fuente o se pasan los tokens entre ellas. Así es como los insiders reparten una compra grande en muchas billeteras para fingir demanda real y luego venden a los que compran después.{held}",
@@ -159,6 +165,12 @@ MORE = {
  "THIN_EXIT": "El pool es tan pequeño que comprar {s}{a} y vender enseguida pierde cerca del {pct}, antes de que el precio se mueva.",
  "NO_SELL_ROUTE": "Jupiter, el principal enrutador de trading de Solana, te lo vende pero ahora mismo no encontró forma de venderlo de vuelta.",
  "MONEY_ZERO": "Si pones {s}{a}, lo más probable es que no puedas recuperar nada.",
+ "BUNDLED": "Los {n} mayores tenedores de este token fueron financiados por la misma fuente y juntos poseen {pct} del suministro. Una sola persona (o un bot) compró a través de muchas billeteras a la vez, un montaje para simular demanda real antes de una venta coordinada.",
+ "LINKED_WALLETS": "Un grupo de {n} mayores tenedores ({pct} del suministro) comparten el mismo financiador: parte de la compra puede ser una sola persona usando varias billeteras.",
+ "FRESH_WALLETS": "{n} billeteras creadas en los últimos 3 días ya poseen {pct} del suministro. Billeteras recién creadas que compran juntas es como los lanzamientos coordinados simulan demanda falsa.",
+ "BUNDLED": "Los {n} mayores tenedores de este token fueron financiados por la misma fuente y juntos poseen {pct} del suministro. Una sola persona (o un bot) compró a través de muchas billeteras a la vez, un montaje para simular demanda real antes de una venta coordinada.",
+ "LINKED_WALLETS": "Un grupo de {n} mayores tenedores ({pct} del suministro) comparten el mismo financiador: parte de la compra puede ser una sola persona usando varias billeteras.",
+ "FRESH_WALLETS": "{n} billeteras creadas en los últimos 3 días ya poseen {pct} del suministro. Billeteras recién creadas que compran juntas es como los lanzamientos coordinados simulan demanda falsa."
 },
 "pt": {
  "INSIDER_NETWORK": "{n} carteiras que compraram este token estão ligadas entre si: foram financiadas pela mesma origem ou trocam tokens entre elas. É assim que insiders espalham uma compra grande por muitas carteiras para parecer demanda real e depois vendem para quem compra depois.{held}",
@@ -237,6 +249,12 @@ MORE = {
  "THIN_EXIT": "O pool é tão pequeno que comprar {s}{a} e vender logo em seguida perde cerca de {pct}, antes mesmo de o preço se mexer.",
  "NO_SELL_ROUTE": "A Jupiter, principal roteador de negociação da Solana, vende para você, mas não encontrou nenhuma rota para vender de volta agora.",
  "MONEY_ZERO": "Se você colocar {s}{a}, muito provavelmente não conseguiria recuperar nada.",
+ "BUNDLED": "Os {n} maiores detentores deste token foram financiados pela mesma origem e juntos possuem {pct} da oferta. Uma só pessoa (ou um bot) comprou através de muitas carteiras de uma vez, um esquema para simular demanda real antes de um dump coordenado.",
+ "LINKED_WALLETS": "Um grupo de {n} maiores detentores ({pct} da oferta) compartilham o mesmo financiador: parte da compra pode ser uma só pessoa usando várias carteiras.",
+ "FRESH_WALLETS": "{n} carteiras criadas nos últimos 3 dias já possuem {pct} da oferta. Carteiras recém-criadas comprando juntas é como lançamentos coordenados criam demanda falsa.",
+ "BUNDLED": "Os {n} maiores detentores deste token foram financiados pela mesma origem e juntos possuem {pct} da oferta. Uma só pessoa (ou um bot) comprou através de muitas carteiras de uma vez, um esquema para simular demanda real antes de um dump coordenado.",
+ "LINKED_WALLETS": "Um grupo de {n} maiores detentores ({pct} da oferta) compartilham o mesmo financiador: parte da compra pode ser uma só pessoa usando várias carteiras.",
+ "FRESH_WALLETS": "{n} carteiras criadas nos últimos 3 dias já possuem {pct} da oferta. Carteiras recém-criadas comprando juntas é como lançamentos coordenados criam demanda falsa."
 },
 "sw": {
  "INSIDER_NETWORK": "Pochi {n} zilizonunua tokeni hii zimeunganishwa: zilifadhiliwa kutoka chanzo kimoja au zinapeana tokeni. Hivyo ndivyo watu wa ndani hugawa ununuzi mkubwa kwenye pochi nyingi ili uonekane kama mahitaji halisi, kisha huuza kwa wanaonunua baadaye.{held}",
@@ -315,6 +333,12 @@ MORE = {
  "THIN_EXIT": "Bwawa ni dogo mno kiasi kwamba kununua {s}{a} na kuuza mara moja kunapoteza takriban {pct}, hata kabla bei haijasogea.",
  "NO_SELL_ROUTE": "Jupiter, kipanga njia kikuu cha biashara cha Solana, kitakuuzia lakini hakijapata njia ya kuiuza tena kwa sasa.",
  "MONEY_ZERO": "Ukiweka {s}{a}, kuna uwezekano mkubwa usirudishiwe chochote.",
+ "BUNDLED": "Wamiliki {n} wakuu wa tokeni hii walifadhiliwa kutoka chanzo kimoja na pamoja wanashikilia {pct} za ugavi. Mtu mmoja (au boti moja) alinunua kwa pochi nyingi kwa wakati mmoja, mpangilio wa kuiga mahitaji halisi kabla ya kuuza kwa pamoja.",
+ "LINKED_WALLETS": "Kundi la wamiliki {n} wakuu ({pct} za ugavi) linafadhiliwa na chanzo kimoja: sehemu ya ununuzi inaweza kuwa mtu mmoja anayetumia pochi kadhaa.",
+ "FRESH_WALLETS": "Pochi {n} zilizoundwa ndani ya siku 3 zilizopita zinaishikilia {pct} za ugavi. Pochi mpya kabisa kununua kwa pamoja ni jinsi uzinduzi wa mpangilio unajenga mahitaji ya uongo.",
+ "BUNDLED": "Wamiliki {n} wakuu wa tokeni hii walifadhiliwa kutoka chanzo kimoja na pamoja wanashikilia {pct} za ugavi. Mtu mmoja (au boti moja) alinunua kwa pochi nyingi kwa wakati mmoja, mpangilio wa kuiga mahitaji halisi kabla ya kuuza kwa pamoja.",
+ "LINKED_WALLETS": "Kundi la wamiliki {n} wakuu ({pct} za ugavi) linafadhiliwa na chanzo kimoja: sehemu ya ununuzi inaweza kuwa mtu mmoja anayetumia pochi kadhaa.",
+ "FRESH_WALLETS": "Pochi {n} zilizoundwa ndani ya siku 3 zilizopita zinaishikilia {pct} za ugavi. Pochi mpya kabisa kununua kwa pamoja ni jinsi uzinduzi wa mpangilio unajenga mahitaji ya uongo."
 },
 "ar": {
  "INSIDER_NETWORK": "{n} محفظة اشترت هذا التوكن مرتبطة ببعضها: مُوّلت من المصدر نفسه أو تتبادل التوكن فيما بينها. هكذا يوزّع المطّلعون شراءً كبيرًا على محافظ كثيرة ليبدو كطلب حقيقي، ثم يبيعون على من يشتري بعدهم.{held}",
@@ -393,6 +417,12 @@ MORE = {
  "THIN_EXIT": "المجمّع صغير جدًا لدرجة أن شراء {s}{a} ثم البيع فورًا يخسر نحو {pct}، قبل أن يتحرك السعر حتى.",
  "NO_SELL_ROUTE": "Jupiter، موجّه التداول الرئيسي على Solana، سيبيعه لك، لكنه لم يجد حاليًا أي طريق لبيعه مرة أخرى.",
  "MONEY_ZERO": "إذا وضعت {s}{a}، فالأرجح أنك لن تستطيع استرداد أي شيء.",
+ "BUNDLED": "أكبر {n} محفظة تملك هذا التوكن مُوّلت جميعها من المصدر نفسه وتحتفظ معًا بـ {pct} من المعروض. شخص واحد (أو روبوت) اشترى عبر محافظ كثيرة في وقت واحد، وهو ترتيب لمحاكاة الطلب الحقيقي قبل تصريف منسّق.",
+ "LINKED_WALLETS": "مجموعة من أكبر {n} محفظة ({pct} من المعروض) تشترك في المُموّل نفسه: قد يكون جزء من الشراء شخصًا واحدًا يستخدم عدة محافظ.",
+ "FRESH_WALLETS": "{n} محفظة أُنشئت خلال آخر 3 أيام تحتفظ بالفعل بـ {pct} من المعروض. محافظ جديدة تمامًا تشتري معًا هي طريقة الإطلاقات المنسّقة لصناعة طلب مزيف.",
+ "BUNDLED": "أكبر {n} محفظة تملك هذا التوكن مُوّلت جميعها من المصدر نفسه وتحتفظ معًا بـ {pct} من المعروض. شخص واحد (أو روبوت) اشترى عبر محافظ كثيرة في وقت واحد، وهو ترتيب لمحاكاة الطلب الحقيقي قبل تصريف منسّق.",
+ "LINKED_WALLETS": "مجموعة من أكبر {n} محفظة ({pct} من المعروض) تشترك في المُموّل نفسه: قد يكون جزء من الشراء شخصًا واحدًا يستخدم عدة محافظ.",
+ "FRESH_WALLETS": "{n} محفظة أُنشئت خلال آخر 3 أيام تحتفظ بالفعل بـ {pct} من المعروض. محافظ جديدة تمامًا تشتري معًا هي طريقة الإطلاقات المنسّقة لصناعة طلب مزيف."
 },
 "hi": {
  "INSIDER_NETWORK": "इस टोकन को खरीदने वाले {n} वॉलेट आपस में जुड़े हैं: इन्हें एक ही जगह से पैसा मिला या ये आपस में टोकन भेजते रहते हैं। अंदर के लोग ऐसे ही एक बड़ी खरीद को कई वॉलेट में बांटते हैं ताकि असली मांग लगे, फिर बाद में खरीदने वालों पर बेच देते हैं।{held}",
@@ -471,6 +501,12 @@ MORE = {
  "THIN_EXIT": "पूल इतना छोटा है कि {s}{a} का खरीदकर तुरंत बेचने पर, कीमत हिलने से पहले ही लगभग {pct} का नुकसान होता है।",
  "NO_SELL_ROUTE": "Jupiter, Solana का मुख्य ट्रेडिंग राउटर, इसे आपको बेच देगा, लेकिन अभी इसे वापस बेचने का कोई रास्ता नहीं मिला।",
  "MONEY_ZERO": "अगर आप {s}{a} लगाते हैं, तो सबसे ज़्यादा संभावना है कि आपको कुछ भी वापस नहीं मिलेगा।",
+ "BUNDLED": "इस टोकन के शीर्ष {n} धारकों को सबको एक ही जगह से पैसा मिला और साथ में ये {pct} सप्लाई रखते हैं। एक ही व्यक्ति (या बॉट) ने एक साथ कई वॉलेट से खरीदा, जो बड़ी बिकवाली से पहले असली मांग दिखाने का तरीका है।",
+ "LINKED_WALLETS": "शीर्ष {n} धारकों का समूह ({pct} सप्लाई) एक ही फंडर साझा करता है: खरीद का हिस्सा शायद एक ही व्यक्ति कई वॉलेट इस्तेमाल करके कर रहा है।",
+ "FRESH_WALLETS": "पिछले 3 दिनों में बने {n} वॉलेट पहले ही {pct} सप्लाई रखते हैं। बिल्कुल नए वॉलेट का साथ में खरीदना ही तालमेल वाले लॉन्च नकली मांग बनाने का तरीका है।",
+ "BUNDLED": "इस टोकन के शीर्ष {n} धारकों को सबको एक ही जगह से पैसा मिला और साथ में ये {pct} सप्लाई रखते हैं। एक ही व्यक्ति (या बॉट) ने एक साथ कई वॉलेट से खरीदा, जो बड़ी बिकवाली से पहले असली मांग दिखाने का तरीका है।",
+ "LINKED_WALLETS": "शीर्ष {n} धारकों का समूह ({pct} सप्लाई) एक ही फंडर साझा करता है: खरीद का हिस्सा शायद एक ही व्यक्ति कई वॉलेट इस्तेमाल करके कर रहा है।",
+ "FRESH_WALLETS": "पिछले 3 दिनों में बने {n} वॉलेट पहले ही {pct} सप्लाई रखते हैं। बिल्कुल नए वॉलेट का साथ में खरीदना ही तालमेल वाले लॉन्च नकली मांग बनाने का तरीका है।"
 },
 }
 
