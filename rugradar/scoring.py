@@ -277,6 +277,15 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
     if any(scam_address(a) for a in behind if isinstance(a, str) and a.startswith("0x")):
         add("SCAM_WALLET_BEHIND", Severity.critical, 80)
 
+    # --- Known bundler wallets: aged wallets sold in bulk, used to fake organic demand (crimewallets blocklist, Solana)
+    if f.chain == "solana":
+        from .blocklists import bundler_wallet
+        cand = [h.get("owner") for h in (f.rugcheck or {}).get("sell_candidates") or []]
+        cand += [h.get("address") or h.get("account") for h in (s.get("holders") or [])]
+        hits = sorted({a for a in cand if isinstance(a, str) and bundler_wallet(a)})
+        if hits:
+            add("BUNDLER_WALLET", Severity.high, 20, n=str(len(hits)))
+
     # --- Deployer memory: this creator's earlier tokens and how they scored
     dm = f.deployer_history or {}
     prior = dm.get("prior") or []

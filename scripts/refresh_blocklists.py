@@ -5,6 +5,8 @@
   allowed domains  : MetaMask whitelist + polkadot-js allow (so a real site is never called a scam)
   scam addresses   : ScamSniffer (wallet drainers and scam contracts, EVM)
   Sui scam coins   : Suiet guardians coin blocklist
+  bundler wallets  : crimewallets (4.8k aged Solana wallets sold in bulk for bundling; solguala's
+                     original repo was deleted, the ashantilagos mirror carries the same raw list)
 """
 import gzip, re, sys
 from pathlib import Path
@@ -31,7 +33,10 @@ def main():
     addrs = sorted({a.lower() for a in get("https://raw.githubusercontent.com/scamsniffer/scam-database/main/blacklist/address.json").json()
                     if re.fullmatch(r"0x[0-9a-fA-F]{40}", a or "")})
     sui = sorted(set(get("https://raw.githubusercontent.com/suiet/guardians/main/dist/coin-list.json").json().get("blocklist") or []))
-    for name, rows in (("phish_domains", deny), ("allow_domains", sorted(allow)), ("scam_addresses", addrs), ("sui_blocklist", sui)):
+    bundlers = sorted({l.strip() for l in get("https://raw.githubusercontent.com/ashantilagos/crimewallets/main/raw%20format.txt").text.splitlines()
+                       if re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", l.strip())})
+    for name, rows in (("phish_domains", deny), ("allow_domains", sorted(allow)), ("scam_addresses", addrs), ("sui_blocklist", sui),
+                       ("bundler_wallets", bundlers)):
         with gzip.open(D / f"{name}.txt.gz", "wt") as f:
             f.write("\n".join(rows))
         print(name, len(rows))

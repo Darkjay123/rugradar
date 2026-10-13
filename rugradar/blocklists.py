@@ -55,3 +55,9 @@ def scam_address(addr: str | None) -> bool:
 
 def sui_scam_coin(coin_type: str) -> bool:
     return coin_type in _load("sui_blocklist")
+
+
+def bundler_wallet(addr: str | None) -> bool:
+    """Aged Solana wallets compiled from public bulk-sale listings: the ammo of fake-organic launches.
+    Case matters (base58), so no lowercasing here."""
+    return bool(addr) and addr in _load("bundler_wallets")
