@@ -107,3 +107,43 @@ def remember_deployer(chain: str, creator: str | None, token: str, verdict: str,
         return
     store.safe(store.push, _dep(chain, creator),
                {"ts": time.time(), "token": token, "verdict": verdict, "score": score}, cap=10)
+
+
+# --- self-grown bundler blocklist: wallets our own funding graph caught bundle-buying, tracked
+# per chain with provenance (which token they were caught on), capped so it can't grow without bound
+BUNDLER_CAP = 3000
+
+
+def _norm_addr(a: str) -> str:
+    return a.lower() if isinstance(a, str) and a.startswith("0x") else a
+
+
+def remember_bundlers(chain: str, wallets: list[str], token: str):
+    if not wallets:
+        return
+    key, tok = f"bundler:{chain}", _norm_addr(token)
+    known = store.safe(store.hgetall, key, default={}) or {}
+    full = len(known) >= BUNDLER_CAP
+    for w in wallets:
+        w = _norm_addr(w)
+        e = known.get(w) or {"tokens": [], "ts": 0}
+        if tok in [_norm_addr(t) for t in (e.get("tokens") or [])]:
+            continue
+        if full and w not in known:
+            continue
+        e["tokens"] = (e.get("tokens") or [])[-4:] + [token]
+        e["ts"] = time.time()
+        known[w] = e
+        store.safe(store.hset, key, w, e)
+
+
+def bundler_set(chain: str, exclude_token: str | None = None) -> set[str]:
+    """Known bundler wallets for a chain; wallets only ever seen on the token being checked now are left out,
+    so a re-check of that token never gets double-punished."""
+    known = store.safe(store.hgetall, f"bundler:{chain}", default={}) or {}
+    if not known:
+        return set()
+    if exclude_token:
+        tok = _norm_addr(exclude_token)
+        return {w for w, e in known.items() if tok not in [_norm_addr(t) for t in (e.get("tokens") or [])]}
+    return set(known)

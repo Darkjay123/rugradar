@@ -13,7 +13,7 @@ class TestClusterHolders:
     def test_links_wallets_funded_by_the_same_address(self):
         traces = [trace("a", "X"), trace("b", "X"), trace("c", "Y"), trace("d")]
         clusters = cluster_holders(traces, PCT)
-        assert clusters == [{"wallets": 2, "pct": 0.11, "funder": "X"}]
+        assert clusters == [{"wallets": 2, "pct": 0.11, "funder": "X", "members": ["a", "b"]}]
 
     def test_treats_a_funder_that_is_itself_a_holder_as_a_link(self):
         traces = [trace("a", "d"), trace("b", "d")]

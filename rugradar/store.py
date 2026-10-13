@@ -154,3 +154,22 @@ def expire(key: str, seconds: int):
     """Let a key age out (Upstash only; the SQLite dev store just keeps it)."""
     if backend() == "upstash":
         return _redis("EXPIRE", key, seconds)
+
+
+# --- hash support (used by the self-grown bundler blocklist): one field per wallet, atomic per field
+def hset(key: str, field: str, value):
+    v = json.dumps(value)
+    if backend() == "upstash":
+        return _redis("HSET", key, field, v)
+    with _lock, _conn() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS hsh (k TEXT, f TEXT, v TEXT, PRIMARY KEY (k, f))")
+        c.execute("REPLACE INTO hsh VALUES (?,?,?)", (key, field, v))
+
+
+def hgetall(key: str) -> dict:
+    if backend() == "upstash":
+        raw = _redis("HGETALL", key) or []
+        return {raw[i]: json.loads(raw[i + 1]) for i in range(0, len(raw), 2)}
+    with _lock, _conn() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS hsh (k TEXT, f TEXT, v TEXT, PRIMARY KEY (k, f))")
+        return {f: json.loads(v) for f, v in c.execute("SELECT f, v FROM hsh WHERE k=?", (key,))}

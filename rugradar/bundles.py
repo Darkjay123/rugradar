@@ -98,8 +98,20 @@ def cluster_holders(traces: list[dict], pct_by: dict[str, float], exchange_like:
     groups: dict[str, list[str]] = {}
     for t in traces:
         groups.setdefault(find(t["wallet"]), []).append(t["wallet"])
-    return sorted(({"wallets": len(ws), "pct": sum(pct_by.get(w, 0) for w in ws), "funder": root}
+    return sorted(({"wallets": len(ws), "pct": sum(pct_by.get(w, 0) for w in ws), "funder": root,
+                    "members": sorted(ws)[:30]}
                    for root, ws in groups.items() if len(ws) > 1), key=lambda c: -c["pct"])
+
+
+def bundler_wallets(report: dict) -> list[str]:
+    """Member wallets of strong clusters (the BUNDLED threshold): the feed for our own cross-chain
+    bundler blocklist. Wallets caught bundle-buying one token get flagged when they show up in others."""
+    dead = {"0x" + "0" * 40, "0x000000000000000000000000000000000000dead"}
+    out: set[str] = set()
+    for c in report.get("clusters") or []:
+        if c.get("pct", 0) >= 0.10 or c.get("wallets", 0) >= 5:
+            out |= {m for m in (c.get("members") or []) if isinstance(m, str) and m.lower() not in dead}
+    return sorted(out)
 
 
 def fresh_wallets(traces: list[dict], pct_by: dict[str, float], now_ms: float | None = None) -> dict:

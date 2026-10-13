@@ -269,10 +269,12 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
     prev = previous if previous is not None else (memory.last(req.chain, req.address) if use_memory else None)
     creator_addr = ((got["sec"] or {}).get("creator_address") or (got["rc"] or {}).get("creator"))
     dep_hist = memory.deployer_summary(req.chain, creator_addr, req.address) if (use_memory and not offline and creator_addr) else None
+    bundler_known = sorted(memory.bundler_set(req.chain, exclude_token=req.address)) if (use_memory and not offline) else None
     facts = build_facts(req.chain, got["sec"], got["pairs"] or [], now_ms, got["sim"], creator, got["rc"], got["fx"], prev,
                         dict(exit, ngn=req.amount_ngn) if exit else None, early=early, bundle=bundle)
     facts.cur_per_usd, facts.cur_symbol = cur_rate, tools.CURRENCIES.get(req.currency, "$")
     facts.deployer_history = dep_hist
+    facts.bundler_known = bundler_known
     verdict, score, findings, facts = scoring.assess(facts, req.address, req.lang)
     if timed_out and verdict == Verdict.low:  # never call it low risk on half the evidence
         verdict = Verdict.unknown if not facts.has_security_data else Verdict.caution
@@ -314,6 +316,8 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
             memory.remember(req.chain, req.address, verdict.value, score, facts.liquidity_usd, facts.holder_count)
         if use_memory and not offline and creator_addr and verdict != Verdict.unknown:
             memory.remember_deployer(req.chain, creator_addr, req.address, verdict.value, score)
+        if use_memory and not offline and bundle and bundle.get("checked"):
+            memory.remember_bundlers(req.chain, bundle_mod.bundler_wallets(bundle), req.address)
         memory.finish_run(trace_id, {"req": req.model_dump(), "verdict": verdict.value, "score": score,
                                      "codes": [f.code for f in findings], "summary": summary, "explained_by": by,
                                      "fixture": {"chain": req.chain, "address": req.address, "sec": got["sec"], "pairs": _slim_pairs(got["pairs"]),

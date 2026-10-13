@@ -107,6 +107,7 @@ class TokenFacts(BaseModel):
     pool_addresses: list[str] = Field(default_factory=list)  # every trading pool / bonding curve: never counted as a whale
     exit: Optional[dict] = None          # live round-trip quote for the user's amount (Solana, Jupiter)
     deployer_history: Optional[dict] = None  # earlier tokens by the same creator, with their verdicts (deployer memory)
+    bundler_known: Optional[list[str]] = None  # wallets our funding graph caught bundle-buying earlier tokens (self-grown blocklist)
 
 
 class Money(BaseModel):
