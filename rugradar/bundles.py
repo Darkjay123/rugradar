@@ -289,7 +289,7 @@ def _holders_from_ankr(chain: str, token: str) -> list[dict] | None:
     """Top holders via Ankr's Advanced API (free tier), for chains Etherscan's free plan blocks."""
     try:
         res = _ankr_call("ankr_getTokenHolders", {
-            "blockchainContract": [{"blockchain": ANKR_IDS[chain], "contractAddress": token.lower()}],
+            "blockchainContract": {"blockchain": ANKR_IDS[chain], "contractAddress": token.lower()},
             "pageSize": MAX_WALLETS, "desc": True})
     except Exception:
         return None
