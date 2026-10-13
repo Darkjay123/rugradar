@@ -277,6 +277,18 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
     if any(scam_address(a) for a in behind if isinstance(a, str) and a.startswith("0x")):
         add("SCAM_WALLET_BEHIND", Severity.critical, 80)
 
+    # --- Deployer memory: this creator's earlier tokens and how they scored
+    dm = f.deployer_history or {}
+    prior = dm.get("prior") or []
+    bad = [p for p in prior if p.get("verdict") == "HIGH_RISK" or int(p.get("score") or 0) >= 70]
+    if bad:
+        launches = int(dm.get("launches_seen") or len(prior))
+        worst = max(int(p.get("score") or 0) for p in bad)
+        if launches >= 2:
+            add("REPEAT_DEPLOYER", Severity.high, 15, n=str(launches), worst=str(worst))
+        else:
+            add("REPEAT_DEPLOYER", Severity.medium, 10, n=str(launches), worst=str(worst))
+
     # --- Who's behind it (ChainAware-style behaviour check)
     if _flag(s, "honeypot_with_same_creator") or int(_pct((f.creator or {}).get("number_of_malicious_contracts_created")) or 0) > 0:
         add("SCAMMER_DEPLOYER", Severity.critical, 80)

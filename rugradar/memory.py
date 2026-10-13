@@ -76,3 +76,34 @@ def save_report(trace_id: str, report: dict):
 
 def get_report(trace_id: str) -> dict | None:
     return store.safe(store.get, f"rep:{trace_id}")
+
+
+# --- deployer memory: remember every creator whose token we have checked, so a repeat
+# deployer (43.9% of launches on one launchpad) is recognised on the next launch
+def _dep(chain: str, creator: str) -> str:
+    key = creator.lower() if isinstance(creator, str) and creator.startswith("0x") else creator
+    return f"dep:{chain}:{key}"
+
+
+def deployer_summary(chain: str, creator: str | None, token: str) -> dict | None:
+    """Prior checks of OTHER tokens by the same creator; re-checks of one token count once."""
+    if not creator:
+        return None
+    hist = store.safe(store.items, _dep(chain, creator), 10, default=[]) or []
+    norm = lambda a: a.lower() if isinstance(a, str) and a.startswith("0x") else a
+    cur = norm(token)
+    seen, prior = set(), []
+    for h in hist:
+        t = norm(h.get("token") or "")
+        if not t or t == cur or t in seen:
+            continue
+        seen.add(t)
+        prior.append(h)
+    return {"launches_seen": len(prior), "prior": prior[:5]} if prior else None
+
+
+def remember_deployer(chain: str, creator: str | None, token: str, verdict: str, score: int):
+    if not creator or verdict == "UNKNOWN":
+        return
+    store.safe(store.push, _dep(chain, creator),
+               {"ts": time.time(), "token": token, "verdict": verdict, "score": score}, cap=10)

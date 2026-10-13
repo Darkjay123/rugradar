@@ -192,6 +192,7 @@ def rugcheck(address: str, trace: list) -> dict | None:
                 "score_normalised": data.get("score_normalised"), "lp_locked_pct": data.get("lpLockedPct"),
                 "top_wallet_pct": round((top.get("pct") or 0) / 100, 4) if top else None,
                 "top_wallet_is_creator": bool(top and creator and top.get("owner") == creator),
+                "creator": creator,
                 "top10_pct": round(sum(h.get("pct") or 0 for h in sorted(real, key=lambda h: -(h.get("pct") or 0))[:10]) / 100, 4) if real else None,
                 "pools": sorted(pools),
                 "holders": data.get("totalHolders"),

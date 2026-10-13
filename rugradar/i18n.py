@@ -2,6 +2,8 @@
 T = {
  "SCAM_WALLET_BEHIND": ("A wallet on public scam lists (ScamSniffer) owns, created or holds a big part of this token.",
                         "One wallet wey dem don list as scammer (ScamSniffer) get hand for this token: e own am, create am, or hold plenty of am."),
+ "REPEAT_DEPLOYER": ("The wallet that created this token launched {n} other token(s) we checked before, and the worst of them came back {worst}/100. Serial deployers often relaunch under a new name after a rigged one.",
+                     "Di wallet wey create dis token don launch {n} other token(s) wey we don check before, and di worst one come back {worst}/100. Pipo wey dey launch serially dey sometimes come back with new name after dia old one don spoil."),
  "SOME_STUCK": ("We tried a sale from {n} real holders' wallets and {failed} of them couldn't sell. The token may be blocking some wallets.",
                 "We try sell from {n} people wallet wey hold am, and {failed} no fit sell. The token fit dey block some wallets."),
  "CODE_REPLACEABLE": ("Whoever controls this token can swap out its code at any time, so it could start blocking sales or printing tokens tomorrow.",

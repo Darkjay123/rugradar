@@ -106,6 +106,7 @@ class TokenFacts(BaseModel):
     contract_scannable: bool = True     # False on market-data-only networks
     pool_addresses: list[str] = Field(default_factory=list)  # every trading pool / bonding curve: never counted as a whale
     exit: Optional[dict] = None          # live round-trip quote for the user's amount (Solana, Jupiter)
+    deployer_history: Optional[dict] = None  # earlier tokens by the same creator, with their verdicts (deployer memory)
 
 
 class Money(BaseModel):
