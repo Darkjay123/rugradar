@@ -120,6 +120,12 @@ def dexscreener_pairs(chain: str | None, address: str, trace: list) -> list:
         data = _get_json(f"https://api.dexscreener.com/token-pairs/v1/{DEX_CHAIN[chain]}/{_q(address, safe='')}")
         return [p for p in (data if isinstance(data, list) else []) if p.get("chainId") == DEX_CHAIN[chain]]
 
+    def fetch_search():
+        # Sui coin types only surface through DexScreener's search endpoint; token-pairs and the
+        # all-networks lookup both come back empty for them
+        data = _get_json(f"https://api.dexscreener.com/latest/dex/search?q={_q(address, safe='')}")
+        return [p for p in ((data or {}).get("pairs") or []) if p.get("chainId") == DEX_CHAIN[chain]]
+
     if chain is None:
         pairs = _cached("dexscreener", f"dx:{address}", 120, trace, fetch_all) or []
         seen = {p.get("chainId") for p in pairs}
@@ -130,6 +136,8 @@ def dexscreener_pairs(chain: str | None, address: str, trace: list) -> list:
     pairs = _cached("dexscreener", f"dxc:{chain}:{address}", 120, trace, fetch_one) or []
     if not pairs:
         pairs = [p for p in (_cached("dexscreener", f"dx:{address}", 120, trace, fetch_all) or []) if p.get("chainId") == DEX_CHAIN[chain]]
+    if not pairs:
+        pairs = _cached("dexscreener", f"dxs:{chain}:{address}", 120, trace, fetch_search) or []
     return pairs
 
 
