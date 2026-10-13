@@ -88,11 +88,14 @@ def _analyze(transfers: list[dict], supply: int, created_s: int, t0: float, dead
         top, cnt = senders.most_common(1)[0]
         if cnt >= 2:
             pool = top
-    pool = pool or pool_hint
+    if not pool and pool_hint and any(pool_hint in (x["frm"], x["to"]) for x in cands):
+        pool = pool_hint
     if not pool:
         return {"buyers": 0, "window_s": WINDOW_S, "note": "no launch-window transfers found"}
     into = [x for x in ev if x["to"] == pool and x["frm"] != pool]
     lp = min((x["ts_ms"] for x in into), default=None)
+    if lp is None and ev:
+        lp = ev[0]["ts_ms"]   # bonding-curve launches: trading starts with the first transfer, no liquidity add
     if lp is None:
         return {"buyers": 0, "window_s": WINDOW_S, "note": "no first liquidity in the launch window"}
     lp_block = next((x["block"] for x in into if x["ts_ms"] == lp and x.get("block") is not None), None)
@@ -198,10 +201,13 @@ def _ton_raw(a: str) -> str:
 
 
 def _ton_stream(token_raw: str, created_s: int, deadline: float) -> list[dict]:
+    # only the launch window matters; filter server-side so old, heavily traded tokens
+    # can't crowd out the first two minutes (a token can predate its first pool by months)
     out: list[dict] = []
     after = 0
     for _ in range(2):
-        params = {"jetton_address": token_raw, "limit": 1000, "sort": "asc"}
+        params = {"jetton_address": token_raw, "limit": 1000, "sort": "asc",
+                  "start_utime": max(0, created_s - 5), "end_utime": created_s + WINDOW_S + 10}
         if after:
             params["start_utime"] = after
         j = _g("https://toncenter.com/api/v3/jetton/transfers", params)
