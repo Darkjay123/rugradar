@@ -17,6 +17,7 @@ Tiers:
 """
 from __future__ import annotations
 import os
+import random
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -267,22 +268,32 @@ def _ankr_call(method: str, params: dict):
     if not ANKR_KEY:
         _LAST_ES_MSG = "Ankr: no key in env"
         return None
-    try:
-        r = _C.post(ANKR_URL, json={"jsonrpc": "2.0", "method": method, "params": params, "id": 1},
-                    headers={"x-api-key": ANKR_KEY}, timeout=15)
-        if r.status_code != 200:
-            _LAST_ES_MSG = f"Ankr: HTTP {r.status_code}"
+    for attempt in range(4):
+        try:
+            r = _C.post(ANKR_URL, json={"jsonrpc": "2.0", "method": method, "params": params, "id": 1},
+                        headers={"x-api-key": ANKR_KEY}, timeout=15)
+            if r.status_code == 429:
+                if attempt < 3:
+                    time.sleep(1.5 * (2 ** attempt) + random.random())
+                continue
+            if r.status_code != 200:
+                _LAST_ES_MSG = f"Ankr: HTTP {r.status_code}"
+                return None
+            j = r.json()
+            err = (j or {}).get("error") if isinstance(j, dict) else None
+            if err:
+                msg = str(err.get("message") if isinstance(err, dict) else err)
+                if ("rate" in msg.lower() or "too many" in msg.lower()) and attempt < 3:
+                    time.sleep(1.5 * (2 ** attempt) + random.random())
+                    continue
+                _LAST_ES_MSG = ("Ankr: " + msg)[:200]
+                return None
+            return j.get("result")
+        except Exception as e:
+            _LAST_ES_MSG = f"Ankr: {type(e).__name__}"
             return None
-        j = r.json()
-        err = (j or {}).get("error") if isinstance(j, dict) else None
-        if err:
-            msg = err.get("message") if isinstance(err, dict) else str(err)
-            _LAST_ES_MSG = ("Ankr: " + str(msg))[:200]
-            return None
-        return j.get("result")
-    except Exception as e:
-        _LAST_ES_MSG = f"Ankr: {type(e).__name__}"
-        return None
+    _LAST_ES_MSG = "Ankr: rate-limited after 4 tries"
+    return None
 
 
 def _holders_from_ankr(chain: str, token: str) -> list[dict] | None:
@@ -396,7 +407,7 @@ def evm_trace(chain: str, token: str, holders: list[dict] | None) -> dict | None
         except Exception:
             return {"wallet": w, "skipped": "trace-error"}
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         traces = list(pool.map(trace_one, wallets))
     pct_by = dict(wallets)
     # exchange hot wallets hold huge native balances; only check funders shared by 2+ wallets
