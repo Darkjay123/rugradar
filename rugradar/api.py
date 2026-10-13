@@ -326,4 +326,6 @@ def health():
     # which optional features are switched on (never the keys themselves)
     return {"ok": True, "version": app.version, "store": store.backend(),
             "ai_summaries": bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("FALLBACK_API_KEY")),
-            "telegram": bool(os.environ.get("TELEGRAM_BOT_TOKEN")), "telegram_bot": telegram.bot_username()}
+            "telegram": bool(os.environ.get("TELEGRAM_BOT_TOKEN")), "telegram_bot": telegram.bot_username(),
+            "etherscan": bool(os.environ.get("ETHERSCAN_API_KEY", "").strip()),
+            "ankr": bool(os.environ.get("ANKR_API_KEY", "").strip())}

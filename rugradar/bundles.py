@@ -263,13 +263,26 @@ ANKR_URL = "https://rpc.ankr.com/multichain"
 
 
 def _ankr_call(method: str, params: dict):
+    global _LAST_ES_MSG
     if not ANKR_KEY:
+        _LAST_ES_MSG = "Ankr: no key in env"
         return None
-    r = _C.post(ANKR_URL, json={"jsonrpc": "2.0", "method": method, "params": params, "id": 1},
-                headers={"x-api-key": ANKR_KEY}, timeout=15)
-    r.raise_for_status()
-    j = r.json()
-    return (j or {}).get("result") if isinstance(j, dict) else None
+    try:
+        r = _C.post(ANKR_URL, json={"jsonrpc": "2.0", "method": method, "params": params, "id": 1},
+                    headers={"x-api-key": ANKR_KEY}, timeout=15)
+        if r.status_code != 200:
+            _LAST_ES_MSG = f"Ankr: HTTP {r.status_code}"
+            return None
+        j = r.json()
+        err = (j or {}).get("error") if isinstance(j, dict) else None
+        if err:
+            msg = err.get("message") if isinstance(err, dict) else str(err)
+            _LAST_ES_MSG = ("Ankr: " + str(msg))[:200]
+            return None
+        return j.get("result")
+    except Exception as e:
+        _LAST_ES_MSG = f"Ankr: {type(e).__name__}"
+        return None
 
 
 def _holders_from_ankr(chain: str, token: str) -> list[dict] | None:
