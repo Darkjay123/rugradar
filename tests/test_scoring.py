@@ -349,3 +349,33 @@ def test_live_owner_or_escape_hatch_keeps_pause_and_blacklist():
                   {"owner_address": "0x" + "0" * 40, "hidden_owner": "1"}):
         _, c = _codes({**base, **extra})
         assert {"PAUSABLE", "BLACKLIST"} <= c and "OWNER_RENOUNCED" not in c, extra
+
+
+def test_xrpl_issuer_freeze_is_info_not_high():
+    f = TokenFacts(chain="xrpl", security={"issuer_can_freeze": "1"}, has_security_data=True, has_market_data=True, liquidity_usd=1e6, pair_age_hours=5000)
+    v, score, findings, _ = assess(f, "4C5553440000000000000000000000000000000000.rIssuer111111111111111111111111111")
+    codes = {x.code for x in findings}
+    assert "ISSUER_CAN_FREEZE" in codes and "OWNER_CHANGES_BALANCES" not in codes
+    assert v == Verdict.low and score < 25
+
+
+def test_xrpl_blackholed_issuer_is_info():
+    f = TokenFacts(chain="xrpl", security={"issuer_blackholed": "1", "is_mintable": "0"}, has_security_data=True, has_market_data=True, liquidity_usd=1e6, pair_age_hours=5000)
+    v, score, findings, _ = assess(f, "4C5553440000000000000000000000000000000000.rIssuer111111111111111111111111111")
+    assert "ISSUER_BLACKHOLED" in {x.code for x in findings} and "MINTABLE" not in {x.code for x in findings}
+    assert v == Verdict.low
+
+
+def test_whale_skipped_when_holder_data_partial():
+    s = {"holders": [{"address": f"rHolder{i:026x}", "percent": "0.1"} for i in range(10)], "holders_partial": "1"}
+    f = TokenFacts(chain="xrpl", security=s, has_security_data=True, has_market_data=True, liquidity_usd=1e6, pair_age_hours=5000)
+    assert "WHALE_CONCENTRATION" not in {x.code for x in assess(f, "4C5553440000000000000000000000000000000000.rIssuer111111111111111111111111111")[2]}
+
+
+def test_fake_rlusd_is_impersonation_and_real_is_not():
+    fake = TokenFacts(chain="xrpl", symbol="RLUSD", security={}, has_security_data=True, has_market_data=True, liquidity_usd=5e3, pair_age_hours=5)
+    v, _, findings, _ = assess(fake, "4C5553440000000000000000000000000000000000.rFakeIssuer11111111111111111111111")
+    assert any(x.code == "IMPERSONATION" for x in findings)
+    real = fake.model_copy(update={"pair_age_hours": 15000, "liquidity_usd": 5e6})
+    v2, _, f2, _ = assess(real, "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De")
+    assert not any(x.code == "IMPERSONATION" for x in f2)

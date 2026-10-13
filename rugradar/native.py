@@ -586,11 +586,12 @@ def xrpl(token: str) -> dict | None:
     master_off = bool(fl & 0x00100000)
     blackholed = master_off and (not ad.get("RegularKey") or ad.get("RegularKey") in BLACKHOLES) and not signers
     out = {"_source": "XRP Ledger", "token_symbol": _xrpl_cur(cur), "owner_address": issuer,
-           # a blackholed issuer has no working keys left, so it can't mint, freeze or claw back anymore
-           "is_mintable": _yn(not blackholed), "is_blacklisted": _yn(not blackholed and not (fl & 0x00200000)),
-           "owner_change_balance": _yn(not blackholed and bool(fl & 0x80000000)),
-           "transfer_pausable": _yn(not blackholed and not (fl & 0x00200000)),
-           "_read": ["issuer account", "freeze and clawback flags", "transfer fee"]}
+           # a blackholed issuer has no working keys left, so it can't mint or freeze anymore
+           "is_mintable": _yn(not blackholed), "issuer_blackholed": _yn(blackholed),
+           # lsfNoFreeze (0x00200000) is XRPL's one freeze switch: it means the issuer can both pause
+           # all trading and block single wallets. Score it once as an XRPL fact, not as two EVM powers
+           "issuer_can_freeze": _yn(not blackholed and not (fl & 0x00200000)),
+           "_read": ["issuer account", "freeze flags", "transfer fee"]}
     if fl & 0x00400000:
         out["paused_now"] = "1"
     tr = int(ad.get("TransferRate") or 0)
@@ -611,6 +612,8 @@ def xrpl(token: str) -> dict | None:
         out["holders"] = _holders(rows, supply)
         if not marker:
             out["holder_count"] = str(len(rows))
+        else:
+            out["holders_partial"] = "1"  # supply summed from a partial page: top-10 share would read inflated
         out["_read"].append("top holders" + ("" if not marker else " (first 1,200 lines)"))
     except NativeError:
         pass

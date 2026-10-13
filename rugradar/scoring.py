@@ -38,6 +38,7 @@ OFFICIAL = {
     "tron": {"USDT": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", "USDC": "TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8"},
     "hedera": {"USDC": "0.0.456858"},
     "algorand": {"USDC": "31566704", "USDT": "312769"},
+    "xrpl": {"RLUSD": "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De"},  # Ripple's own USD issuer on the XRP Ledger
     "near": {"USDT": "usdt.tether-token.near", "USDC": "17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1"},
     "sui": {"USDC": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC"},
     "kava": {"USDT": "0x919c1c267bc06a7039e03fcc2ef738525769109c"},  # Tether's own supported-protocols page
@@ -47,7 +48,7 @@ OFFICIAL = {
                "SOL": "So11111111111111111111111111111111111111112"},
 }
 CONTRACT_AWARE = {"icp", "starknet", "ton"}
-COPIED = {"USDT", "USDC", "WETH", "WBNB", "DAI", "WBTC", "BTCB", "ETH", "BTC", "BNB", "SOL"}
+COPIED = {"USDT", "USDC", "WETH", "WBNB", "DAI", "WBTC", "BTCB", "ETH", "BTC", "BNB", "SOL", "RLUSD"}
 CREATOR_FLAGS = {"phishing_activities": "phishing", "stealing_attack": "stealing funds", "honeypot_related_address": "honeypot scams",
                  "cybercrime": "cybercrime", "money_laundering": "money laundering", "sanctioned": "sanctions",
                  "fake_token": "fake tokens", "financial_crime": "financial crime", "blackmail_activities": "blackmail"}
@@ -198,6 +199,13 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
             add("TON_CUSTOM_WALLET", Severity.high, 40)
         if _flag(s, "network_offline"):
             add("NETWORK_OFFLINE", Severity.medium, 20, chain=_N.get(f.chain, f.chain))
+    if f.chain == "xrpl":
+        # XRPL facts, near-universal on live issuers: they inform but don't score. Freezing is one
+        # issuer switch (pause + block in one); blackholing is how an issuer gives all of it up.
+        if _flag(s, "issuer_blackholed"):
+            add("ISSUER_BLACKHOLED", Severity.info, 0)
+        elif _flag(s, "issuer_can_freeze"):
+            add("ISSUER_CAN_FREEZE", Severity.info, 0)
         if _flag(s, "admin_can_change"):
             add("ADMIN_CAN_CHANGE", Severity.info, 5)
         sold_fine = sim.get("ok") and (sim.get("holders_tested") or 0) >= 2 and not (sim.get("holders_failed") or 0)
@@ -343,7 +351,7 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
                        if not h.get("is_locked") and (h.get("address") or h.get("account") or "").lower() not in DEAD)
     if f.chain == "solana" and (f.rugcheck or {}).get("top10_pct") is not None:
         top_unlocked = f.rugcheck["top10_pct"]  # RugCheck is live and already excludes pools; GoPlus can lag a migration
-    if top_unlocked > 0.5 and (f.chain != "solana" or young):
+    if top_unlocked > 0.5 and not _flag(s, "holders_partial") and (f.chain != "solana" or young):
         if any(x2.code in ("TRUSTED", "ISSUER_CONTROLLED") for x2 in out) or addr_cmp in official.values():
             # big trusted tokens sit mostly in exchange and bridge wallets: normal custody, not a dump risk
             add("WHALE_CONCENTRATION", Severity.info, 0, pct=f"{top_unlocked:.0%}")
@@ -397,6 +405,7 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
     issuer = addr_cmp in official.values() or str(s.get("trust_list")) == "1"
     if issuer:
         powers = {"OWNER_CHANGES_BALANCES", "PAUSABLE", "BLACKLIST", "MINTABLE", "TAX_CHANGEABLE", "UPGRADEABLE",
+                  "ISSUER_CAN_FREEZE",
                   "CODE_REPLACEABLE", "ADMIN_CAN_CHANGE", "LIMITED_SCAN",
                   "HIDDEN_OWNER", "RECLAIM_OWNERSHIP", "SOL_MINT_AUTHORITY", "SOL_FREEZE", "SOL_BALANCE_MUTABLE",
                   # GoPlus tags the deployers of big issued tokens (Circle, Tether, bridges) as flagged addresses; on the
