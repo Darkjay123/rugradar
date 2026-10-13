@@ -10,9 +10,10 @@ def _pairs(created_ms):
 
 
 def test_supported_chains():
-    assert eo.supported("tron") and eo.supported("ton")
-    for c in ("sui", "near", "solana", "bsc", "cardano", "polkadot"):
-        assert not eo.supported(c)
+    for c in ("tron", "ton", "algorand", "near", "aptos", "starknet", "seiv2"):
+        assert eo.supported(c), c
+    for c in ("sui", "solana", "bsc", "cardano", "polkadot", "hedera", "stacks", "injective"):
+        assert not eo.supported(c), c
 
 
 def test_age_gate_returns_none():

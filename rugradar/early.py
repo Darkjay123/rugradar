@@ -29,6 +29,7 @@ MAX_AGE_DAYS = 30       # launch-window buys matter for young tokens; older ones
 # Nodes that answer eth_getLogs with history (probed 11 Oct 2026, fastest first). Other public nodes on the same
 # networks refuse log queries or keep only recent blocks, so this list is separate from the sell-test nodes.
 LOG_RPCS = {
+    'seiv2': ['https://evm-rpc.sei-apis.com'],
     'robinhood': ['https://rpc.mainnet.chain.robinhood.com'],
     'bsc': ['https://bsc-mainnet.nodereal.io/v1/64a9df0874fb4a93b9d0a3849de012d3'],
     'ethereum': ['https://eth-mainnet.nodereal.io/v1/1659dfb40aa24bbb8153a677b98064d7', 'https://eth.drpc.org', 'https://one.valve.city/rpc/vk_demo/evm/1'],
