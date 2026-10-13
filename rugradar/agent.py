@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as
 from .models import CheckRequest, Report, TokenFacts, Verdict, Money, CHAINS
 from .native import ORDERBOOK
 from .chains import NAMES, GOPLUS, tier, canon
-from . import sim as sim_mod, solsim, tonsim, early as early_mod, bundles as bundle_mod
+from . import sim as sim_mod, solsim, tonsim, early as early_mod, early_other, bundles as bundle_mod
 from . import tools, scoring, explain as ex, parse, memory, store
 from .redact import redact, message_flags
 from .i18n import t
@@ -212,14 +212,16 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
             yield {"type": "step", "tool": "creator_wallet", "label": STEP_LABELS["creator_wallet"], "status": "started"}
             creator = step("creator_wallet", tools.creator_check, req.chain, got["sec"].get("creator_address"), trace)
             yield {"type": "step", "tool": "creator_wallet", "label": STEP_LABELS["creator_wallet"], "status": "done" if creator else "no data"}
-        if early is None and early_mod.supported(req.chain) and got["pairs"] and req.address.startswith("0x") \
-                and time.time() - t0 < RUN_BUDGET_S - 6:
+        if early is None and got["pairs"] and time.time() - t0 < RUN_BUDGET_S - 6 and (
+                (early_mod.supported(req.chain) and req.address.startswith("0x")) or early_other.supported(req.chain)):
             yield {"type": "step", "tool": "early_buyers", "label": STEP_LABELS["early_buyers"], "status": "started"}
             left = min(8.0, RUN_BUDGET_S - 5 - (time.time() - t0))
 
             def _early():
                 t1 = time.time()
-                v = early_mod.early_buyers(req.chain, req.address, got["pairs"], budget_s=left)
+                v = (early_mod.early_buyers(req.chain, req.address, got["pairs"], budget_s=left)
+                     if req.address.startswith("0x") and early_mod.supported(req.chain)
+                     else early_other.early_buyers(req.chain, req.address, got["pairs"], budget_s=left))
                 trace.append({"tool": "early_buyers", "cached": False, "ms": int((time.time() - t1) * 1000), "found": bool(v and v.get("buyers"))})
                 return v
             try:

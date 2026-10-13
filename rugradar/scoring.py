@@ -246,7 +246,7 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
         elif big >= 8 or linked >= 30:
             add("INSIDER_NETWORK_SOME", Severity.medium if young else Severity.info, 10 if young else 0, n=f"{max(big, 2):,}")
 
-    # --- Launch-window buyers (EVM): bundled/sniper buys in the pool's first block, and how much the early crowd still holds
+    # --- Launch-window buyers (every covered chain): bundled/sniper buys in the pool's first block, and how much the early crowd still holds
     eb = f.early or {}
     if eb.get("buyers"):
         crowd, fb, fb_pct = _pct(eb.get("held_pct")), int(eb.get("first_block_buyers") or 0), _pct(eb.get("first_block_pct")) or 0
