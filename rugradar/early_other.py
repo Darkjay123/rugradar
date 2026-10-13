@@ -33,7 +33,7 @@ _ALLOWED = {_TON, _TRON, _TONAPI, "mainnet-idx.algonode.cloud",
             "mainnet-public.mirrornode.hedera.com", "api.nearblocks.io", "free.rpc.fastnear.com",
             "api.mainnet.aptoslabs.com", "starknet-rpc.publicnode.com", "api.multiversx.com",
             "api.hiro.so", "xrplcluster.com", "s1.ripple.com", "s2.ripple.com",
-            "graphql.mainnet.sui.io", "sui-rpc.publicnode.com"}
+            "graphql.mainnet.sui.io", "sui-rpc.publicnode.com", "api.koios.rest"}
 OWNER_T = "TJRabPrwbZy45sbavfcjinPJC18kjpRTv8"   # dummy owner for Tron constant calls, public faucet address
 HOSTS.update({_TON, _TRON, _TONAPI})
 
@@ -72,6 +72,10 @@ def _call(url, params, timeout, body=None):
 
 
 def _int(s) -> int:
+    if isinstance(s, bool):
+        return int(s)
+    if isinstance(s, float):
+        return int(s)          # str(float) keeps a ".0" that int() rejects
     try:
         return int(str(s).strip() or "0")
     except (ValueError, AttributeError):
@@ -370,8 +374,11 @@ def _near(chain: str, token: str, first: dict, t0: float, deadline: float) -> di
         frm, to = (inv, aff) if d > 0 else (aff, inv)
         rows.append({"ts_ms": _int(r.get("block_timestamp")) // 10**6, "frm": frm, "to": to, "amount": abs(d),
                      "block": _int(((r.get("block") or {}).get("block_height")))})
-    meta = _g(f"https://api.nearblocks.io/v1/fts/{quote(token, safe='')}")
-    supply = _int(((meta or {}).get("contract") or {}).get("total_supply"))
+    try:
+        meta = _g(f"https://api.nearblocks.io/v1/fts/{quote(token, safe='')}")
+        supply = _int(((meta or {}).get("contract") or {}).get("total_supply"))
+    except NativeError:
+        supply = 0   # meta endpoint 500s intermittently; transfers still work
 
     def bal(w):
         j = _g(f"https://api.fastnear.com/v1/account/{quote(w, safe='')}/ft")
@@ -547,5 +554,266 @@ def _starknet(chain: str, token: str, first: dict, t0: float, deadline: float) -
                     pool_hint=_sn_felt(first.get("pairAddress") or ""), bal_fn=bal)
 
 
+
+# --- XRPL ------------------------------------------------------------------------------
+
+_RIPPLE_EPOCH = 946684800
+_XRPL = "https://xrplcluster.com/"
+
+
+def _xrpl_tok(token: str):
+    """DexScreener format "{40-hex currency}.{issuer}" (3-char codes pass through)."""
+    if "." not in token:
+        return "", ""
+    cur, iss = token.rsplit(".", 1)
+    return cur.strip(), iss.strip()
+
+
+def _xrpl_ascii(cur: str) -> str:
+    try:
+        return bytes.fromhex(cur).decode("ascii", "ignore").strip("\x00").strip()
+    except ValueError:
+        return ""
+
+
+def _xrpc(method: str, params: dict, deadline: float) -> dict:
+    res = None
+    for host in (_XRPL, "https://s1.ripple.com/", "https://s2.ripple.com/"):
+        if time.time() > deadline:
+            break
+        try:
+            j = _p(host, {"method": method, "params": [params]})
+        except NativeError:
+            continue          # busy / rate limited / unreachable: try the next mirror
+        res = (j or {}).get("result")
+        if isinstance(res, dict) and not res.get("error"):
+            return res
+    raise NativeError(str(res)[:120] if res else "xrpl: no live node")
+
+
+def _xrpl_ledger_at(ts_s: int, deadline: float) -> int:
+    """First ledger index with close_time >= ts_s (rippled closes ~every 4s)."""
+    tip = _xrpc("ledger", {"ledger_index": "validated"}, deadline)
+    hi = int(tip.get("ledger_index") or 0)
+    close = ((tip.get("ledger") or {}).get("close_time") or 0)
+    if not hi:
+        return 0
+    hi_t = int(close or 0) + _RIPPLE_EPOCH if close else ts_s
+    guess = hi - max(0, (hi_t - ts_s)) // 4 if close else hi
+    for _ in range(10):
+        if time.time() > deadline or guess <= 1:
+            return max(1, guess)
+        led = _xrpc("ledger", {"ledger_index": guess}, deadline)
+        t = int(((led.get("ledger") or {}).get("close_time") or 0)) + _RIPPLE_EPOCH
+        if not t:
+            return guess
+        if abs(t - ts_s) <= 20:
+            return guess
+        guess += max(1, (ts_s - t) // 4)
+    return max(1, guess)
+
+
+def _xrpl_tx_rows(transactions: list, cur: str, iss: str) -> list[dict]:
+    rows: list[dict] = []
+    aliases = {cur, _xrpl_ascii(cur)}
+    for t in transactions or []:
+        tx = t.get("tx") or t.get("tx_json") or {}
+        if (tx.get("TransactionType") or "") != "Payment":
+            continue
+        am = tx.get("DeliverMax") or tx.get("Amount") or {}
+        if not isinstance(am, dict):
+            continue
+        if str(am.get("currency") or "") not in aliases or am.get("issuer") != iss:
+            continue
+        d = t.get("date") if t.get("date") is not None else tx.get("date")
+        if d is None:
+            continue
+        try:
+            val = float(am.get("value") or 0)
+        except (TypeError, ValueError):
+            continue
+        rows.append({"ts_ms": (int(d) + _RIPPLE_EPOCH) * 1000,
+                     "frm": tx.get("Account") or "", "to": tx.get("Destination") or "",
+                     "amount": _int(val), "block": t.get("ledger_index") or tx.get("ledger_index")})
+    return rows
+
+
+def _xrpl_amm(cur: str, iss: str, quote: str, deadline: float):
+    """AMM pool account for {cur}/{quote}, else None (offer-book-only tokens)."""
+    def side(code):
+        if "." in code:
+            c, i = code.rsplit(".", 1)
+            return {"currency": c, "issuer": i}
+        return {"currency": code or "XRP"}
+
+    try:
+        res = _xrpc("amm_info", {"asset": side(cur) if cur else side(cur),
+                                 "asset2": side(quote)}, deadline)
+        return ((res.get("amm") or {}).get("account") or "")
+    except (NativeError, Exception):
+        return ""
+
+
+def _xrpl(chain: str, token: str, first: dict, t0: float, deadline: float) -> dict | None:
+    cur, iss = _xrpl_tok(token)
+    if not iss:
+        return None
+    created = int(first["pairCreatedAt"] / 1000)
+    quote = str(first.get("quoteAddress") or "XRP")
+    led0 = _xrpl_ledger_at(created - 30, deadline)
+    led1 = _xrpl_ledger_at(created + WINDOW_S + 60, deadline)
+    acct = _xrpl_amm(cur, iss, quote, deadline) or iss
+    rows: list[dict] = []
+    marker = None
+    while time.time() < deadline and len(rows) < MAX_EVENTS:
+        req = {"account": acct, "ledger_index_min": led0, "ledger_index_max": led1, "limit": 200}
+        if marker:
+            req["marker"] = marker
+        res = _xrpc("account_tx", req, deadline)
+        rows.extend(_xrpl_tx_rows(res.get("transactions") or [], cur, iss))
+        marker = res.get("marker")
+        if not marker:
+            break
+    supply = 0
+    try:
+        gb = _xrpc("gateway_balances", {"account": iss, "ledger_index": "validated"}, deadline)
+        ob = gb.get("obligations") or {}
+        supply = _int(abs(float(ob.get(cur) or ob.get(_xrpl_ascii(cur)) or 0)))
+    except (NativeError, Exception):
+        supply = 0
+    return _analyze(rows, supply, created, t0, deadline, same_block=True,
+                    pool_hint=str(first.get("pairAddress") or acct or ""), bal_fn=None)
+
+
+# --- Sui --------------------------------------------------------------------------------
+
+def _iso_ms(s) -> int:
+    try:
+        from datetime import datetime
+        dt = datetime.fromisoformat(str(s or "").replace("Z", "+00:00"))
+        return int(dt.timestamp() * 1000)
+    except Exception:
+        return 0
+
+
+def _sui_tx_rows(nodes: list, pkg: str, pool: str = "") -> list[dict]:
+    rows: list[dict] = []
+    for n in nodes or []:
+        eff = n.get("effects") or {}
+        ts = _iso_ms(eff.get("timestamp"))
+        bcs = ((eff.get("balanceChanges") or {}).get("nodes")) or []
+        tok = [b for b in bcs
+               if (((b.get("coinType") or {}).get("repr") or "").split("::")[0].lower() == pkg)]
+        if not tok:
+            continue
+        neg = [b for b in tok if _int(float(b.get("amount") or 0)) < 0]
+        pos = [b for b in tok if _int(float(b.get("amount") or 0)) > 0]
+        for b in pos:      # buyer received: pool side is the (invisible) object owner
+            rows.append({"ts_ms": ts, "frm": pool, "to": ((b.get("owner") or {}).get("address") or ""),
+                         "amount": _int(float(b.get("amount") or 0)), "block": None})
+        for b in neg:      # someone sent tokens into the pool (seed or sell)
+            rows.append({"ts_ms": ts, "frm": ((b.get("owner") or {}).get("address") or ""),
+                         "to": pool, "amount": _int(-float(b.get("amount") or 0)), "block": None})
+    return rows
+
+
+def _sui(chain: str, token: str, first: dict, t0: float, deadline: float) -> dict | None:
+    pool = str(first.get("pairAddress") or "")
+    if not pool:
+        return None
+    created = int(first["pairCreatedAt"] / 1000)
+    pkg = "0x" + token.replace("0x", "").lower()
+    nodes: list[dict] = []
+    after = None
+    while time.time() < deadline and len(nodes) < MAX_EVENTS:
+        q = (f'query($after: String) {{ transactions(first: 50, after: $after, '
+             f'filter: {{ affectedObject: "{pool}" }}) {{ pageInfo {{ hasNextPage endCursor }} '
+             f'nodes {{ digest effects {{ timestamp balanceChanges {{ nodes {{ owner {{ address }} '
+             f'amount coinType {{ repr }} }} }} }} }} }} }}')
+        j = _p("https://graphql.mainnet.sui.io/graphql", {"query": q, "variables": {"after": after}})
+        if j.get("errors"):
+            raise NativeError(str(j["errors"])[:120])
+        conn = ((j.get("data") or {}).get("transactions") or {})
+        nodes.extend(conn.get("nodes") or [])
+        if not conn.get("pageInfo") or not conn["pageInfo"].get("hasNextPage"):
+            break
+        after = conn["pageInfo"].get("endCursor")
+    rows = _sui_tx_rows(nodes, pkg, pool)
+    supply = 0
+    for n in nodes:
+        for b in ((((n.get("effects") or {}).get("balanceChanges") or {}).get("nodes")) or []):
+            rep = ((b.get("coinType") or {}).get("repr") or "")
+            if rep.split("::")[0].lower() == pkg and "::" in rep:
+                try:
+                    cm = _p("https://graphql.mainnet.sui.io/graphql",
+                            {"query": 'query($t: MoveType!) { coinMetadata(type: $t) { supply } }',
+                             "variables": {"t": rep}})
+                    supply = _int(float((((cm.get("data") or {}).get("coinMetadata") or {}).get("supply")) or 0))
+                except (NativeError, Exception):
+                    supply = 0
+                break
+        if supply:
+            break
+    return _analyze(rows, supply, created, t0, deadline, same_block=False,
+                    pool_hint=pool, bal_fn=None)
+
+
+# --- Cardano ------------------------------------------------------------------------------
+
+_KOIOS = "https://api.koios.rest/api/v1"
+
+
+def _cardano_split(token: str):
+    t = token.strip().lower()
+    if "." in t:
+        pol, name = t.split(".", 1)
+    else:
+        pol, name = t[:56], t[56:]
+    return pol, name
+
+
+def _cardano_utxo_rows(utxos: list, pol: str, name: str, bh: dict, bt: dict) -> list[dict]:
+    rows: list[dict] = []
+    for tx in utxos or []:
+        h = tx.get("tx_hash") or ""
+        for o in tx.get("outputs") or []:
+            for a in o.get("asset_list") or []:
+                if str(a.get("policy_id") or "").lower() == pol and str(a.get("asset_name") or "").lower() == name:
+                    rows.append({"ts_ms": _int(bt.get(h)) * 1000,
+                                 "frm": "", "to": o.get("address") or "",
+                                 "amount": _int(a.get("quantity")),
+                                 "block": _int(bh.get(h))})
+    return rows
+
+
+def _cardano(chain: str, token: str, first: dict, t0: float, deadline: float) -> dict | None:
+    pol, name = _cardano_split(token)
+    if len(pol) != 56:
+        return None
+    created = int(first["pairCreatedAt"] / 1000)
+    j = _g(f"{_KOIOS}/asset_txs?_asset_policy={pol}&_asset_name={name}")
+    win = [r for r in (j or []) if created - 5 <= _int(r.get("block_time")) <= created + WINDOW_S + 10]
+    if not win:
+        return {"buyers": 0, "window_s": WINDOW_S, "note": "no launch-window transfers found"}
+    supply = 0
+    try:
+        ai = _g(f"{_KOIOS}/asset_info?_asset_policy={pol}&_asset_name={name}")
+        supply = _int(((ai[0] or {}).get("token_supply")) if ai else 0)
+    except NativeError:
+        supply = 0
+    bh = {r.get("tx_hash"): r.get("block_height") for r in win}
+    bt = {r.get("tx_hash"): r.get("block_time") for r in win}
+    rows: list[dict] = []
+    hashes = [r.get("tx_hash") for r in win][:120]
+    for i in range(0, len(hashes), 25):
+        if time.time() > deadline:
+            break
+        u = _p(f"{_KOIOS}/tx_utxos", {"_tx_hashes": hashes[i:i + 25]})
+        rows.extend(_cardano_utxo_rows(u, pol, name, bh, bt))
+    return _analyze(rows, supply, created, t0, deadline, same_block=True,
+                    pool_hint=str(first.get("pairAddress") or ""), bal_fn=None)
+
+
 HANDLERS = {"tron": _tron, "ton": _ton, "algorand": _algorand,
-            "near": _near, "aptos": _aptos, "starknet": _starknet}
+            "near": _near, "aptos": _aptos, "starknet": _starknet,
+            "xrpl": _xrpl, "sui": _sui, "cardano": _cardano}
