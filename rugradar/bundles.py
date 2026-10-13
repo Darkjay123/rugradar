@@ -358,8 +358,8 @@ def _first_inbound_ankr(chain: str, wallet: str) -> dict:
     cid = ANKR_IDS[chain]
     txs = None
     seen = 0
-    for params in ({"address": w, "blockchain": cid, "desc": False, "pageSize": 100},
-                   {"address": w, "blockchains": [cid], "desc": False, "pageSize": 100}):
+    for params in ({"address": [w], "blockchain": [cid], "descOrder": False, "pageSize": 100},
+                   {"address": w, "blockchain": cid, "descOrder": False, "pageSize": 100}):
         try:
             res = _ankr_call("ankr_getTransactionsByAddress", params)
         except Exception:
@@ -428,7 +428,9 @@ def evm_trace(chain: str, token: str, holders: list[dict] | None) -> dict | None
     if not rep.get("checked"):
         skips = [t.get("skipped") for t in traces if t.get("skipped")]
         if skips:
-            rep["skipped"] = (f"traces: {skips.count('trace-error')} errored, {skips.count('no-history')} with no history; last: {_LAST_ES_MSG or 'none'}")[:200]
+            n_err = sum(1 for s in skips if "error" in s)
+            n_nh = sum(1 for s in skips if "no-history" in s)
+            rep["skipped"] = (f"traces: {n_err} errored, {n_nh} with no history; e.g. {skips[0]}; last: {_LAST_ES_MSG or 'none'}")[:200]
     return rep
 
 
