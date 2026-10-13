@@ -406,7 +406,12 @@ def evm_trace(chain: str, token: str, holders: list[dict] | None) -> dict | None
             counts[t["funder"]] = counts.get(t["funder"], 0) + 1
     candidates = [f for f, n in counts.items() if n > 1 or f in pct_by]
     exchange_like = _evm_exchange_like(chain, candidates) if candidates else set()
-    return build_report(traces, pct_by, exchange_like, now_ms=time.time() * 1000)
+    rep = build_report(traces, pct_by, exchange_like, now_ms=time.time() * 1000)
+    if not rep.get("checked"):
+        skips = [t.get("skipped") for t in traces if t.get("skipped")]
+        if skips:
+            rep["skipped"] = (f"traces: {skips.count('trace-error')} errored, {skips.count('no-history')} with no history; last: {_LAST_ES_MSG or 'none'}")[:200]
+    return rep
 
 
 def _evm_exchange_like(chain: str, funders: list[str]) -> set[str]:
