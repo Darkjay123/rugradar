@@ -371,12 +371,26 @@ def _first_inbound_ankr(chain: str, wallet: str) -> dict:
     if not txs:
         return {"wallet": w, "skipped": f"no-history (ankr txs seen: {seen})"}
     for tx in txs:
-        try:
-            if str(tx.get("to") or "").lower() == w and float(tx.get("value") or 0) > 0:
-                return {"wallet": w, "funder": str(tx.get("from") or "").lower(), "firstAt": int(tx.get("timestamp")) * 1000}
-        except (TypeError, ValueError):
+        if str(tx.get("to") or "").lower() != w:
             continue
-    return {"wallet": w, "skipped": "no-history"}
+        v = None
+        try:
+            v = float(str(tx.get("value")))
+        except (TypeError, ValueError):
+            pass
+        if v is None:
+            try:
+                v = float(int(str(tx.get("value")), 16))
+            except (TypeError, ValueError):
+                continue
+        if v > 0:
+            ts = None
+            try:
+                ts = int(tx.get("timestamp")) * 1000
+            except (TypeError, ValueError):
+                pass
+            return {"wallet": w, "funder": str(tx.get("from") or "").lower(), "firstAt": ts}
+    return {"wallet": w, "skipped": f"no-inbound (txs: {len(txs)})"}
 
 
 def evm_trace(chain: str, token: str, holders: list[dict] | None) -> dict | None:
