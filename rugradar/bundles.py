@@ -287,13 +287,21 @@ def _ankr_call(method: str, params: dict):
 
 def _holders_from_ankr(chain: str, token: str) -> list[dict] | None:
     """Top holders via Ankr's Advanced API (free tier), for chains Etherscan's free plan blocks."""
-    try:
-        res = _ankr_call("ankr_getTokenHolders", {
-            "blockchainContract": {"blockchain": ANKR_IDS[chain], "contractAddress": token.lower()},
-            "pageSize": MAX_WALLETS, "desc": True})
-    except Exception:
-        return None
-    holders = (res or {}).get("holders") if isinstance(res, dict) else None
+    t = token.lower()
+    cid = ANKR_IDS[chain]
+    # Ankr has shuffled this schema between docs and reality; try each known shape once
+    shapes = [{"blockchain": cid, "contractAddress": t, "pageSize": MAX_WALLETS, "desc": True},
+              {"blockchainContract": {"blockchain": cid, "contractAddress": t}, "pageSize": MAX_WALLETS, "desc": True},
+              {"blockchainContract": [{"blockchain": cid, "contractAddress": t}], "pageSize": MAX_WALLETS, "desc": True}]
+    holders = None
+    for params in shapes:
+        try:
+            res = _ankr_call("ankr_getTokenHolders", params)
+        except Exception:
+            return None
+        holders = (res or {}).get("holders") if isinstance(res, dict) else None
+        if holders:
+            break
     if not holders:
         return None
     supply = _supply_via_rpc(chain, token)
