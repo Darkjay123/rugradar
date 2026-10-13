@@ -355,14 +355,21 @@ def _supply_via_rpc(chain: str, token: str):
 
 def _first_inbound_ankr(chain: str, wallet: str) -> dict:
     w = wallet.lower()
-    try:
-        res = _ankr_call("ankr_getTransactionsByAddress",
-                         {"address": w, "blockchain": ANKR_IDS[chain], "desc": False, "pageSize": 100})
-    except Exception:
-        return {"wallet": w, "skipped": "trace-error"}
-    txs = (res or {}).get("transactions") if isinstance(res, dict) else None
+    cid = ANKR_IDS[chain]
+    txs = None
+    seen = 0
+    for params in ({"address": w, "blockchain": cid, "desc": False, "pageSize": 100},
+                   {"address": w, "blockchains": [cid], "desc": False, "pageSize": 100}):
+        try:
+            res = _ankr_call("ankr_getTransactionsByAddress", params)
+        except Exception:
+            continue
+        txs = (res or {}).get("transactions") if isinstance(res, dict) else None
+        if txs:
+            seen = len(txs)
+            break
     if not txs:
-        return {"wallet": w, "skipped": "no-history"}
+        return {"wallet": w, "skipped": f"no-history (ankr txs seen: {seen})"}
     for tx in txs:
         try:
             if str(tx.get("to") or "").lower() == w and float(tx.get("value") or 0) > 0:
