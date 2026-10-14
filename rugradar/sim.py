@@ -316,6 +316,14 @@ def _is_eoa(urls, a):
         return False
 
 
+def _verdict(tested: int, failed: int, recent_sells: int) -> tuple[bool, bool]:
+    """(is_honeypot, sell_unclear). A failed probe only convicts when nobody in the market is
+    selling: if traders sold this pool in the last hour, our probe is what missed the route,
+    not the token. That is the difference between HONEYPOT and 'we could not verify selling'."""
+    hp = tested >= 2 and failed >= 2 and failed / tested >= 0.5 and recent_sells == 0
+    return hp, failed > 0 and recent_sells > 0
+
+
 def sell_test(chain: str, token: str, pairs: list, holders: list, skip: set, trace: list | None = None, max_wallets: int = 6) -> dict | None:
     urls = RPCS.get(chain)
     if not urls:
@@ -368,8 +376,17 @@ def sell_test(chain: str, token: str, pairs: list, holders: list, skip: set, tra
         return None
     taxes.sort()
     med = taxes[len(taxes) // 2] if taxes else None
+    recent = 0
+    for p in pairs:  # fresh sells on any of this token's pools: real people are getting out right now
+        tx = p.get("txns") or {}
+        for w in ("m5", "h1"):
+            try:
+                recent += int((tx.get(w) or {}).get("sells") or 0)
+            except (TypeError, ValueError):
+                pass
+    hp, unclear = _verdict(tested, failed, recent)
     out = {"ok": True, "source": "rugradar", "holders_tested": tested, "holders_failed": failed,
-           "is_honeypot": (failed >= 2 and failed / tested >= 0.5) or (tested == 1 and failed == 1 and len(wallets) == 1 and False),
+           "is_honeypot": hp, "sell_unclear": unclear, "recent_sells": recent,
            "some_stuck": failed == 1 and tested >= 2, "sell_tax": round(med * 100, 2) if med is not None else None,
            "pool": pool, "wallets": rows, "ms": int((time.time() - t0) * 1000)}
     if trace is not None:

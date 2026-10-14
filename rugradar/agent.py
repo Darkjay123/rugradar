@@ -136,10 +136,13 @@ def money_line(verdict: Verdict, f: TokenFacts, findings, amount: int, lang: str
         if verdict == Verdict.low or ex["ratio"] <= 0.95:
             return M(amount_ngn=amount, get_back_ngn=back, note=t("MONEY_LIVE", lang, a=f"{amount:,}", b=f"{back:,}", s=sym))
         return None
-    taxes = (f.buy_tax or 0) + (f.sell_tax or 0)
+    _sim = f.sim or {}
+    m_sell = (_sim.get("sell_tax") or 0) / 100 if _sim.get("source") == "rugradar" else 0
+    sell_eff = max(f.sell_tax or 0, m_sell)  # the probe's real tax wins over the declared one
+    taxes = (f.buy_tax or 0) + sell_eff
     if verdict != Verdict.low and taxes < 0.05:
         return None  # the risk here isn't tax, so a "you'd get ~all of it back" line would mislead
-    back = amount * (1 - (f.buy_tax or 0)) * (1 - (f.sell_tax or 0)) * 0.994  # ~0.3% swap fee each way
+    back = amount * (1 - (f.buy_tax or 0)) * (1 - sell_eff) * 0.994  # ~0.3% swap fee each way
     back = int(round(back, -2)) if back >= 1000 else int(back)
     return M(amount_ngn=amount, get_back_ngn=back, note=t("MONEY", lang, a=f"{amount:,}", b=f"{back:,}", s=sym))
 

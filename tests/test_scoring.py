@@ -379,3 +379,30 @@ def test_fake_rlusd_is_impersonation_and_real_is_not():
     real = fake.model_copy(update={"pair_age_hours": 15000, "liquidity_usd": 5e6})
     v2, _, f2, _ = assess(real, "524C555344000000000000000000000000000000.rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De")
     assert not any(x.code == "IMPERSONATION" for x in f2)
+
+
+def test_our_probe_catches_a_tax_the_scanner_misses():
+    from rugradar import scoring
+    sim = {"ok": True, "is_honeypot": False, "source": "rugradar", "sell_tax": 6.5,
+           "holders_tested": 4, "holders_failed": 0, "recent_sells": 0, "pool": "0x" + "9" * 40}
+    v, score, out, _ = scoring.assess(_facts(sim=sim), "0x" + "3" * 40)
+    codes = {x.code for x in out}
+    assert "HIDDEN_TAX" in codes and "SELL_TAX_HIGH" not in codes
+    assert "TEST_SALE_OK" in codes  # the sale itself went through; it just cost more than declared
+
+
+def test_test_sale_ok_not_claimed_when_probe_was_unclear():
+    from rugradar import scoring
+    sim = {"ok": True, "is_honeypot": False, "sell_unclear": True, "recent_sells": 30,
+           "holders_tested": 4, "holders_failed": 4, "sell_tax": None, "pool": "0x" + "9" * 40}
+    v, score, out, _ = scoring.assess(_facts(sim=sim), "0x" + "3" * 40)
+    codes = {x.code for x in out}
+    assert "SELL_TEST_UNCLEAR" in codes and "TEST_SALE_OK" not in codes and "HONEYPOT" not in codes
+
+
+def test_probe_failure_with_live_sells_is_not_a_honeypot():
+    from rugradar.sim import _verdict
+    assert _verdict(4, 4, 0) == (True, False)      # everyone fails, nobody is selling: honeypot
+    assert _verdict(4, 4, 12) == (False, True)     # traders are selling: our probe is wrong, not the token
+    assert _verdict(5, 1, 0) == (False, False)     # one miss out of five: nothing to say
+    assert _verdict(2, 2, 0) == (True, False)      # both fail with a silent market: still a honeypot

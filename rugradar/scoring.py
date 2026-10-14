@@ -129,6 +129,7 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
         add("HOLDERS_STUCK", Severity.critical, 70, failed=failed, n=tested)
     elif sim.get("some_stuck") and not sim_hp:
         add("SOME_STUCK", Severity.high, 30, failed=failed, n=tested)
+    declared_sell = f.sell_tax  # before the probe's measured tax merges in below
     for k, attr in (("sell_tax", "sell_tax"), ("buy_tax", "buy_tax")):
         v = _pct(sim.get(k))
         if v is not None and (getattr(f, attr) is None or v / 100 > getattr(f, attr)):
@@ -396,8 +397,17 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
     if pl and pl >= 5_000 and f.has_market_data and (nl or 0) < pl * 0.5:
         add("LIQUIDITY_PULLED", Severity.critical, 60, pct=f"{1 - (nl or 0) / pl:.0%}", when=_ago(prev.get('hours_ago', 0), lang))
 
-    if sim.get("ok") and not sim_hp and (f.sell_tax or 0) < 0.1 and not any(x.code in ("HOLDERS_STUCK", "SOME_STUCK") for x in out):
+    if sim.get("sell_unclear") and not sim_hp and not any(x.code == "HONEYPOT" for x in out):
+        add("SELL_TEST_UNCLEAR", Severity.info, 0)
+    elif sim.get("ok") and not sim_hp and not sim.get("sell_unclear") and (f.sell_tax or 0) < 0.1 \
+            and not any(x.code in ("HOLDERS_STUCK", "SOME_STUCK") for x in out):
         add("TEST_SALE_OK", Severity.info, 0)
+    # Our own test sale measures the real tax. When it comes out far above what the contract
+    # declares (and no tax finding fired), the code is hiding a sell tax from the scanners.
+    m_tax = sim.get("sell_tax") if sim.get("source") == "rugradar" else None
+    if m_tax is not None and m_tax >= 5 and (declared_sell or 0) < 0.02 \
+            and not any(x.code in ("SELL_TAX_EXTREME", "SELL_TAX_HIGH", "HIDDEN_TAX") for x in out):
+        add("HIDDEN_TAX", Severity.medium, 10, pct=f"{m_tax:.0f}%")
 
     # Big issued tokens (USDT, USDC...) keep freeze/pause/blacklist/mint powers by design: that's the issuer, not a trap.
     # Only for the official address or GoPlus's curated trust list; honeypot, tax and copy checks still count.

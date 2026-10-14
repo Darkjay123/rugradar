@@ -82,6 +82,8 @@ T = {
  "WHALE_CONCENTRATION": ("The top 10 wallets hold about {pct} of the supply and could dump at once.",
                          "Top 10 wallets hold like {pct} of all the token. Dem fit dump am together."),
  "TEST_SALE_OK": ("We ran a test buy and sell and both went through.", "We try buy and sell am, and both work."),
+    "SELL_TEST_UNCLEAR": ("Our test sale couldn't get through, but traders sold this pool in the last hour, so our probe may just not reach this pool's route.", "Our test sale no go through, but traders dey sell this pool since one hour ago, so e fit be say our probe no reach the pool route."),
+    "HIDDEN_TAX": ("Our own test sale lost more than the contract declares: the code hides a sell tax the scanners don't report.", "Our own test sale lose pass wetin the contract talk: the code dey hide sell tax wey scanner no dey see."),
  "SCAMMER_DEPLOYER": ("The wallet that created this token has made scam tokens before.",
                       "The wallet wey create this token don create scam token before."),
  "CREATOR_FLAGGED": ("The creator's wallet is flagged for {what}.", "Dem don flag the creator wallet for {what}."),
