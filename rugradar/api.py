@@ -4,7 +4,7 @@ from collections import defaultdict
 from contextlib import asynccontextmanager
 import json, re, statistics, time, hashlib, hmac
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, HTMLResponse, StreamingResponse, Response
+from fastapi.responses import JSONResponse, HTMLResponse, StreamingResponse, Response, PlainTextResponse
 from pydantic import BaseModel, Field, ValidationError
 from .models import Report, Verdict, CHAINS
 from .agent import check_text, run_text, resume, InputError
@@ -329,3 +329,10 @@ def health():
             "telegram": bool(os.environ.get("TELEGRAM_BOT_TOKEN")), "telegram_bot": telegram.bot_username(),
             "etherscan": bool(os.environ.get("ETHERSCAN_API_KEY", "").strip()),
             "ankr": bool(os.environ.get("ANKR_API_KEY", "").strip())}
+
+
+# MCP Registry ownership proof for app.vercel.rugradar-dun
+# Ed25519 public key; private key kept outside the repo.
+@app.get("/.well-known/mcp-registry-auth")
+async def mcp_registry_auth():
+    return PlainTextResponse("v=MCPv1; k=ed25519; p=99lj58zkU9rVAJIFK2n0Bw+a9/P3pPKtCFhCXTqXQUU=")
