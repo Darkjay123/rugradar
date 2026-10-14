@@ -336,3 +336,12 @@ def health():
 @app.get("/.well-known/mcp-registry-auth")
 async def mcp_registry_auth():
     return PlainTextResponse("v=MCPv1; k=ed25519; p=99lj58zkU9rVAJIFK2n0Bw+a9/P3pPKtCFhCXTqXQUU=")
+
+# Glama connector ownership proof for app.vercel.rugradar-dun
+# Claim token is bound to the publisher's Glama account; kept published by design.
+@app.get("/.well-known/glama.json")
+async def glama_claim():
+    return JSONResponse({
+        "$schema": "https://glama.ai/mcp/schemas/connector.json",
+        "claim": "glama_claim_SL0ObYwHsdK-AYCMNn4ODWAQppp3iG2Q",
+    })
