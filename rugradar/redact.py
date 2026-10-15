@@ -59,10 +59,13 @@ def redact(text: str, keep_bare_hex: bool = False) -> tuple[str, list[str]]:
     kinds, out = [], text
     if keep_bare_hex and re.fullmatch(r"\s*0x[0-9a-fA-F]{64}\s*", text):
         return text.strip(), []
+    if keep_bare_hex:  # the user picked Aptos/Movement/Sui/Starknet: every 0x + 64 hex in the message is an address, not a key
+        keep = {m.group() for m in EVM.finditer(out)} | {m.group() for m in re.finditer(r"0x[0-9a-fA-F]{64}(?!::)", out)}
+    else:
+        keep = {m.group() for m in EVM.finditer(out)}
     for a, b in reversed(find_seed(out)):
         out = out[:a] + "[recovery phrase removed]" + out[b:]
         kinds.append("seed_phrase")
-    keep = {m.group() for m in EVM.finditer(out)}
     for name, rx, repl in (("private_key", EVM_KEY, "[key removed]"), ("private_key", SOL_KEY, "[key removed]"),
                            ("email", EMAIL, "[email removed]"), ("phone", PHONE, "[phone removed]")):
         def sub(m):

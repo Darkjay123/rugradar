@@ -4,6 +4,7 @@ from rugradar import store, tools, explain as ex, agent, memory
 from rugradar.models import CheckRequest, Finding, Severity, Verdict, TokenFacts
 from rugradar.scoring import assess
 from rugradar.redact import redact, message_flags, contains_sensitive
+from rugradar.agent import resolve, InputError
 
 ADDR = "0x" + "1" * 40
 SEC = {"is_open_source": "1"}
@@ -251,3 +252,30 @@ def test_languages_reach_findings_flags_money_and_share_page():
     html = render({"lang": "ar", "verdict": "HIGH_RISK", "score": 90, "address": "0xabc", "chain": "base", "trace_id": "abc12345",
                    "findings": [], "summary": t("LEAD_HIGH_RISK", "ar"), "sources": []}, "https://x")
     assert 'dir="rtl"' in html and "خطر مرتفع" in html
+
+
+APT_ADDR = "0x0b0b819dcf8d9517ed14195a95adfae6a49bfdb49de33a532ca0aa7ee588e8e0"
+
+
+def test_redact_keeps_move_addresses_when_network_picked():
+    clean, kinds = redact(f"buy NBTC aptos {APT_ADDR} call 08129536338", keep_bare_hex=True)
+    assert APT_ADDR in clean and "8129536338" not in clean
+    assert set(kinds) == {"phone"}
+
+
+def test_redact_still_strips_64hex_when_network_not_picked():
+    clean, kinds = redact(f"check {APT_ADDR}")
+    assert APT_ADDR not in clean and "key" in " ".join(kinds)
+
+
+def test_resolve_accepts_bare_64hex_when_move_network_picked():
+    trace = []
+    chain, addr = resolve(f"check {APT_ADDR}", "aptos", trace)
+    assert chain == "aptos" and addr == APT_ADDR
+    chain, addr = resolve(APT_ADDR[2:], "sui", trace)  # bare hex without 0x also resolves
+    assert chain == "sui" and addr == APT_ADDR[2:]
+
+
+def test_run_text_does_not_cry_private_key_when_network_picked():
+    with pytest.raises(InputError, match="token address"):
+        list(agent.run_text("hello, nothing here", chain="aptos"))

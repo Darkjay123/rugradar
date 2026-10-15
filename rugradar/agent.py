@@ -5,7 +5,7 @@ run() is a generator: it yields each step as it happens, so the web app and the 
 progress instead of showing a spinner. check() simply drains it.
 """
 from __future__ import annotations
-import json, os, time, uuid
+import json, os, re, time, uuid
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FutTimeout
 from .models import CheckRequest, Report, TokenFacts, Verdict, Money, CHAINS
@@ -47,6 +47,10 @@ def _f(v):
 def resolve(text: str, chain: str | None, trace: list) -> tuple[str, str]:
     """Turn whatever the user pasted into (chain, token address)."""
     got = parse.extract(text)
+    if not got["address"] and canon(chain) in HEX64_CHAINS:
+        m = re.search(r"0x[0-9a-fA-F]{64}(?!::)", text) or re.search(r"(?<![0-9a-fA-Fx])[0-9a-fA-F]{64}(?![0-9a-fA-F])(?!::)", text)
+        if m:  # the user picked a network whose addresses ARE 64 hex, so a bare 64-hex string is an address
+            got["address"] = m.group().lower() if m.group().startswith("0x") else m.group()
     if not got["address"]:
         raise InputError("Couldn't find a token address or link in that. Paste the contract address, a DexScreener or pump.fun link, or the message you were sent.")
     chain = canon(chain) if chain and chain.lower() != "auto" else got["chain"]
@@ -375,6 +379,8 @@ def run_text(text: str, chain: str | None = None, lang: str = "en", amount_ngn: 
     try:
         c, a = resolve(clean, chain, trace)
     except InputError:
+        if canon(chain) in HEX64_CHAINS:  # the network is picked: whatever got stripped was not a token address, keep the plain message
+            raise
         if any("key" in str(r).lower() for r in (removed or [])):
             raise InputError("That looked like a private key, so we deleted it without reading it. Never paste a private key anywhere. "
                              "If it was a token address on Aptos, Sui, Movement or Starknet, pick that network first, or paste its DexScreener link.")
