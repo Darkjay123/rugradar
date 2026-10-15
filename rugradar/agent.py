@@ -86,6 +86,19 @@ def _pctf(v):
         return None
 
 
+def _sell_receipt(sim: dict | None) -> dict | None:
+    """The receipt users see on the report: our own multi-pool test sale. In merged runs (Honeypot.is
+    top-level + ours) it lives under sim["rug"]; legacy runs carried it top-level with source rugradar."""
+    r = (sim or {}).get("rug") if isinstance(sim, dict) else None
+    if not (isinstance(r, dict) and r.get("ok")):
+        r = sim
+    if not isinstance(r, dict) or not r.get("ok") or r.get("source") != "rugradar":
+        return None
+    return {"wallets_tested": r.get("holders_tested"), "wallets_failed": r.get("holders_failed"),
+            "pools_tested": r.get("pools_tested"), "recent_sells": r.get("recent_sells"),
+            "measured_sell_tax_pct": r.get("sell_tax"), "pools": (r.get("pools") or [])[:2]}
+
+
 def _market(facts, sec, rc) -> dict:
     """Public numbers a later check can compare against (watch alerts): pool money, holders, and how much the
     creator still holds (EVM: GoPlus creator_percent; Solana: the biggest real wallet when it is the creator)."""
@@ -93,8 +106,14 @@ def _market(facts, sec, rc) -> dict:
     creator = _pctf(sec.get("creator_percent"))
     if creator is None and rc.get("top_wallet_is_creator"):
         creator = _pctf(rc.get("top_wallet_pct"))
+    sim0 = facts.sim or {}
+    rug0 = sim0.get("rug") or {}
+    if rug0.get("ok"):
+        fails = rug0.get("holders_failed")
+    else:
+        fails = sim0.get("holders_failed") if sim0.get("ok") else None
     return {"liquidity_usd": facts.liquidity_usd, "holders": facts.holder_count, "creator_pct": creator,
-            "sell_test_failed": (facts.sim or {}).get("holders_failed") if (facts.sim or {}).get("ok") else None}
+            "sell_test_failed": fails}
 
 
 def build_facts(chain: str, sec: dict | None, pairs: list, now_ms: float, sim=None, creator=None, rc=None, fx=None, previous=None, exit=None, early=None, bundle=None) -> TokenFacts:
@@ -140,8 +159,13 @@ def money_line(verdict: Verdict, f: TokenFacts, findings, amount: int, lang: str
         if verdict == Verdict.low or ex["ratio"] <= 0.95:
             return M(amount_ngn=amount, get_back_ngn=back, note=t("MONEY_LIVE", lang, a=f"{amount:,}", b=f"{back:,}", s=sym))
         return None
-    _sim = f.sim or {}
-    m_sell = (_sim.get("sell_tax") or 0) / 100 if _sim.get("source") == "rugradar" else 0
+    _sim, _rug = f.sim or {}, (f.sim or {}).get("rug") or {}
+    if _rug.get("ok"):
+        m_sell = (_rug.get("sell_tax") or 0) / 100
+    elif _sim.get("source") == "rugradar":
+        m_sell = (_sim.get("sell_tax") or 0) / 100
+    else:
+        m_sell = 0
     sell_eff = max(f.sell_tax or 0, m_sell)  # the probe's real tax wins over the declared one
     taxes = (f.buy_tax or 0) + sell_eff
     if verdict != Verdict.low and taxes < 0.05:
@@ -259,6 +283,18 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
             got["sim"] = step("sell_test", sim_mod.sell_test, req.chain, req.address, got["pairs"], sec0.get("holders") or [],
                               {sec0.get("owner_address"), sec0.get("creator_address")}, trace)
             yield {"type": "step", "tool": "sell_test", "label": STEP_LABELS["sell_test"], "status": "done" if got["sim"] else "no data"}
+        if got["sim"] and req.chain in sim_mod.RPCS and got["pairs"] and req.address.startswith("0x") \
+                and not got["sim"].get("rug") and got["sim"].get("source") != "rugradar" \
+                and time.time() - t0 < RUN_BUDGET_S - 4:
+            # Honeypot.is answers for most EVM chains, but our own multi-pool test sale is the receipt
+            # users see on the report. Run both: honeypot.is stays top-level, ours rides under "rug".
+            yield {"type": "step", "tool": "sell_test", "label": STEP_LABELS["sell_test"], "status": "started"}
+            sec0 = got["sec"] or {}
+            r_sim = step("sell_test", sim_mod.sell_test, req.chain, req.address, got["pairs"], sec0.get("holders") or [],
+                         {sec0.get("owner_address"), sec0.get("creator_address")}, trace)
+            if r_sim and r_sim.get("ok"):
+                got["sim"] = {**got["sim"], "rug": r_sim}
+            yield {"type": "step", "tool": "sell_test", "label": STEP_LABELS["sell_test"], "status": "done" if r_sim else "no data"}
         if got["sim"] is None and req.chain == "solana" and got["rc"] and got["pairs"] and time.time() - t0 < RUN_BUDGET_S - 5:
             yield {"type": "step", "tool": "sell_test", "label": STEP_LABELS["sell_test"], "status": "started"}
             got["sim"] = step("sell_test", solsim.sell_test, req.address, got["rc"], trace)
@@ -320,10 +356,7 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
                  route=explain_step.get("route", "template"), prompt_version=explain_step.get("prompt"), timed_out=timed_out,
                  coverage=coverage, checked_at=datetime.fromtimestamp(t0, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                  market=_market(facts, got["sec"], got["rc"]),
-                 sell_test={"wallets_tested": _sim.get("holders_tested"), "wallets_failed": _sim.get("holders_failed"),
-                            "pools_tested": _sim.get("pools_tested"), "recent_sells": _sim.get("recent_sells"),
-                            "measured_sell_tax_pct": _sim.get("sell_tax"), "pools": (_sim.get("pools") or [])[:2]}
-                 if _sim.get("ok") and _sim.get("source") == "rugradar" else None,
+                 sell_test=_sell_receipt(facts.sim),
                  funding_graph=({"checked": bundle.get("checked"), "clusters": (bundle.get("clusters") or [])[:3], "fresh": bundle.get("fresh")})
                  if isinstance(bundle, dict) and bundle.get("checked") else None)
 

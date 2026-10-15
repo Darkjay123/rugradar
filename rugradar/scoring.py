@@ -119,7 +119,9 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
 
     # --- Can you get out? Two independent sources: static scan + live simulation
     sim = f.sim or {}
-    static_hp, sim_hp = _flag(s, "is_honeypot"), bool(sim.get("is_honeypot"))
+    rug = sim.get("rug") if isinstance(sim.get("rug"), dict) else {}
+    static_hp = _flag(s, "is_honeypot")
+    sim_hp = bool(sim.get("is_honeypot")) or bool(rug.get("is_honeypot"))
     if static_hp or sim_hp:
         add("HONEYPOT", Severity.critical, 100, how=t("HOW_SIM" if sim_hp else "HOW_CODE", lang))
     if sim.get("ok") and static_hp != sim_hp:
@@ -397,14 +399,18 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
     if pl and pl >= 5_000 and f.has_market_data and (nl or 0) < pl * 0.5:
         add("LIQUIDITY_PULLED", Severity.critical, 60, pct=f"{1 - (nl or 0) / pl:.0%}", when=_ago(prev.get('hours_ago', 0), lang))
 
-    if sim.get("sell_unclear") and not sim_hp and not any(x.code == "HONEYPOT" for x in out):
+    unclear = bool(sim.get("sell_unclear")) or bool(rug.get("sell_unclear"))
+    if unclear and not sim_hp and not any(x.code == "HONEYPOT" for x in out):
         add("SELL_TEST_UNCLEAR", Severity.info, 0)
-    elif sim.get("ok") and not sim_hp and not sim.get("sell_unclear") and (f.sell_tax or 0) < 0.1 \
+    elif (sim.get("ok") or rug.get("ok")) and not sim_hp and not unclear and (f.sell_tax or 0) < 0.1 \
             and not any(x.code in ("HOLDERS_STUCK", "SOME_STUCK") for x in out):
         add("TEST_SALE_OK", Severity.info, 0)
     # Our own test sale measures the real tax. When it comes out far above what the contract
     # declares (and no tax finding fired), the code is hiding a sell tax from the scanners.
-    m_tax = sim.get("sell_tax") if sim.get("source") == "rugradar" else None
+    if rug.get("ok"):
+        m_tax = rug.get("sell_tax")
+    else:
+        m_tax = sim.get("sell_tax") if sim.get("source") == "rugradar" else None
     if m_tax is not None and m_tax >= 5 and (declared_sell or 0) < 0.02 \
             and not any(x.code in ("SELL_TAX_EXTREME", "SELL_TAX_HIGH", "HIDDEN_TAX") for x in out):
         add("HIDDEN_TAX", Severity.medium, 10, pct=f"{m_tax:.0f}%")
