@@ -329,12 +329,19 @@ def sell_test(chain: str, token: str, pairs: list, holders: list, skip: set, tra
     if not urls:
         return None
     t0 = time.time()
-    pools = [p["pairAddress"] for p in sorted(pairs, key=lambda p: -((p.get("liquidity") or {}).get("usd") or 0))
-             if isinstance(p.get("pairAddress"), str) and len(p["pairAddress"]) == 42 and p["pairAddress"].startswith("0x")]
-    if not pools:
+    liq = [((p.get("liquidity") or {}).get("usd") or 0, p["pairAddress"]) for p in pairs
+           if isinstance(p.get("pairAddress"), str) and len(p["pairAddress"]) == 42 and p["pairAddress"].startswith("0x")]
+    liq.sort(key=lambda x: -x[0])
+    if not liq:
         return None
-    pool = pools[0].lower()
-    poolset = {p.lower() for p in pools}
+    pools = [a.lower() for _, a in liq]
+    pool = pools[0]
+    poolset = set(pools)
+    # a token can sell fine on its deepest pool and trap people on a second route: test the two
+    # deepest pools, but only count the second when it is deep enough that a block there means something
+    probe_pools = pools[:1]
+    if len(pools) > 1 and liq[1][0] >= max(1000.0, 0.25 * liq[0][0]):
+        probe_pools.append(pools[1])
     skip = {s.lower() for s in skip if s} | poolset | DEAD
     cands = recent_buyers(urls, token, pool)
     cands += [h.get("address", "").lower() for h in holders if str(h.get("is_contract")) != "1" and h.get("address")]
@@ -345,33 +352,48 @@ def sell_test(chain: str, token: str, pairs: list, holders: list, skip: set, tra
             continue
         seen.add(a)
         wallets.append(a)
+    if not wallets:
+        return None
     with ThreadPoolExecutor(6) as ex:
         eoa = list(ex.map(lambda a: _is_eoa(urls, a), wallets[:12]))
     wallets = [a for a, e in zip(wallets[:12], eoa) if e][:max_wallets]
     if not wallets:
         return None
+    jobs = [(a, p) for a in wallets for p in probe_pools]
     with ThreadPoolExecutor(6) as ex:
-        res = list(ex.map(lambda a: _probe(urls, token, pool, a), wallets))
-    tested, failed, taxes, rows = 0, 0, [], []
-    for a, r in zip(wallets, res):
-        if r.get("error"):
-            ok = _plain(urls, token, pool, a, 1)  # node can't run the probe: plain does-it-revert check
-            if ok is None:
+        res = list(ex.map(lambda j: _probe(urls, token, j[1], j[0]), jobs))
+    per = {}
+    for (a, p), r in zip(jobs, res):
+        per.setdefault(a, []).append((p, r))
+    tested, failed, partial, taxes, rows = 0, 0, 0, [], []
+    for a, results in per.items():
+        if all(r.get("error") for _, r in results):
+            # the node could not run the probe anywhere: a plain does-it-revert check per pool instead
+            plain = [_plain(urls, token, p, a, 1) for p in probe_pools]
+            if all(o is None for o in plain):
                 continue
             tested += 1
-            failed += 0 if ok else 1
-            rows.append({"wallet": a, "can_sell": ok})
+            ok = any(o is True for o in plain)
+            if not ok:
+                failed += 1
+            elif any(o is False for o in plain):
+                partial += 1
+            rows.append({"wallet": a, "can_sell": ok, "pools_ok": sum(1 for o in plain if o is True), "pools": len(plain)})
             continue
-        if not r["balance"] or not r["amount"]:
-            continue
+        usable = [(p, r) for p, r in results if not r.get("error") and r["balance"] and r["amount"]]
+        if not usable:
+            continue          # holds nothing anywhere we probe: not a test, and not a failure
         tested += 1
-        if not r["ok"]:
+        n_ok = sum(1 for _, r in usable if r["ok"])
+        taxes += [max(0.0, 1 - r["received"] / r["amount"]) for _, r in usable if r["ok"]]
+        any_ok, all_ok = n_ok >= 1, n_ok == len(usable)
+        if not any_ok:
             failed += 1
-            rows.append({"wallet": a, "can_sell": False})
-            continue
-        tax = max(0.0, 1 - r["received"] / r["amount"])
-        taxes.append(tax)
-        rows.append({"wallet": a, "can_sell": True, "tax": round(tax, 4)})
+        elif not all_ok:
+            partial += 1      # sells on one route, blocked on another: murky, not a clean pass
+        worst = max(taxes[-n_ok:]) if n_ok else None
+        rows.append({"wallet": a, "can_sell": any_ok, "tax": round(worst, 4) if worst is not None else None,
+                     "pools_ok": n_ok, "pools": len(usable)})
     if not tested:
         return None
     taxes.sort()
@@ -385,10 +407,13 @@ def sell_test(chain: str, token: str, pairs: list, holders: list, skip: set, tra
             except (TypeError, ValueError):
                 pass
     hp, unclear = _verdict(tested, failed, recent)
+    unclear = unclear or partial > 0
     out = {"ok": True, "source": "rugradar", "holders_tested": tested, "holders_failed": failed,
            "is_honeypot": hp, "sell_unclear": unclear, "recent_sells": recent,
            "some_stuck": failed == 1 and tested >= 2, "sell_tax": round(med * 100, 2) if med is not None else None,
-           "pool": pool, "wallets": rows, "ms": int((time.time() - t0) * 1000)}
+           "pool": pool, "pools_tested": len(probe_pools), "pools": probe_pools, "wallets": rows,
+           "ms": int((time.time() - t0) * 1000)}
     if trace is not None:
-        trace.append({"tool": "sell_test", "found": True, "tested": tested, "failed": failed, "ms": out["ms"], "ts": time.time()})
+        trace.append({"tool": "sell_test", "found": True, "tested": tested, "failed": failed, "pools": len(probe_pools),
+                      "ms": out["ms"], "ts": time.time()})
     return out
