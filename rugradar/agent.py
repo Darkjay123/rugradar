@@ -310,6 +310,7 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
     share = (f"RugRadar check: {label} ({score}/100). {top} See the full check: {share_url}" if share_url else
              f"RugRadar check: {label} ({score}/100). {top} Check any token before you buy: {SHARE_BASE}").replace("  ", " ")
     explain_step = next((s for s in reversed(trace) if s.get("step") == "explain"), {})
+    _sim = facts.sim or {}
     rep = Report(chain=req.chain, chain_name=NAMES.get(req.chain), coverage_tier=tier(req.chain), address=req.address, name=(facts.name or "")[:40] or None, symbol=(facts.symbol or "")[:15] or None,
                  verdict=verdict, score=score, findings=findings, summary=summary, money=money,
                  sources=list(dict.fromkeys(used)), lang=req.lang, share_text=share, share_url=share_url, explained_by=by, trace_id=trace_id,
@@ -318,7 +319,13 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
                  memory=memory.summarize(prev, verdict.value, score, facts.liquidity_usd),
                  route=explain_step.get("route", "template"), prompt_version=explain_step.get("prompt"), timed_out=timed_out,
                  coverage=coverage, checked_at=datetime.fromtimestamp(t0, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                 market=_market(facts, got["sec"], got["rc"]))
+                 market=_market(facts, got["sec"], got["rc"]),
+                 sell_test={"wallets_tested": _sim.get("holders_tested"), "wallets_failed": _sim.get("holders_failed"),
+                            "pools_tested": _sim.get("pools_tested"), "recent_sells": _sim.get("recent_sells"),
+                            "measured_sell_tax_pct": _sim.get("sell_tax"), "pools": (_sim.get("pools") or [])[:2]}
+                 if _sim.get("ok") and _sim.get("source") == "rugradar" else None,
+                 funding_graph=({"checked": bundle.get("checked"), "clusters": (bundle.get("clusters") or [])[:3], "fresh": bundle.get("fresh")})
+                 if isinstance(bundle, dict) and bundle.get("checked") else None)
 
     if not offline:
         if use_memory and verdict != Verdict.unknown:

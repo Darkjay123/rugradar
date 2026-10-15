@@ -154,3 +154,5 @@ class Report(BaseModel):
     coverage: Optional[dict] = None                            # which sources we read and which we couldn't
     checked_at: Optional[str] = None                           # when this snapshot was taken (UTC)
     market: Optional[dict] = None                              # public numbers watch mode compares: liquidity, holders, creator's share
+    sell_test: Optional[dict] = None                           # receipt: how the real sell test ran (wallets, pools, measured tax)
+    funding_graph: Optional[dict] = None                       # receipt: who funded the top holders (clusters, fresh wallets)
