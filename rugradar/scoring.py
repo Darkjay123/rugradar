@@ -117,6 +117,10 @@ def assess(f: TokenFacts, address: str = "", lang: str = "en") -> tuple[Verdict,
     if str(s.get("trust_list")) == "1" or str(s.get("trusted_token")) == "1":
         add("TRUSTED", Severity.info, 0)
 
+    # --- What the web says: recent scam talk naming this token or its deployer (Exa, optional)
+    if f.web_alerts and f.web_alerts.get("alerts"):
+        add("WEB_ALERT", Severity.medium, 12, n=len(f.web_alerts["alerts"]))
+
     # --- Can you get out? Two independent sources: static scan + live simulation
     sim = f.sim or {}
     rug = sim.get("rug") if isinstance(sim.get("rug"), dict) else {}

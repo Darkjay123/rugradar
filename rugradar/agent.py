@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as
 from .models import CheckRequest, Report, TokenFacts, Verdict, Money, CHAINS
 from .native import ORDERBOOK
 from .chains import NAMES, GOPLUS, tier, canon
-from . import sim as sim_mod, solsim, tonsim, early as early_mod, early_other, bundles as bundle_mod
+from . import sim as sim_mod, solsim, tonsim, early as early_mod, early_other, bundles as bundle_mod, webrep
 from . import tools, scoring, explain as ex, parse, memory, store
 from .redact import redact, message_flags
 from .i18n import t
@@ -24,13 +24,13 @@ SOURCE_NAMES = {"goplus": "GoPlus contract scan", "honeypot_sim": "Honeypot.is t
                 "jupiter": "Jupiter live sell quote", "native": "the network's own on-chain data",
                 "sell_test": "RugRadar test sale from real buyers' wallets",
                 "early_buyers": "launch-window buyers read from the chain",
-                "bundle_trace": "funding graph of the top holders"}
+                "bundle_trace": "funding graph of the top holders", "exa_web": "Exa scam-news search on the live web"}
 STEP_LABELS = {"goplus": "Scanning the contract code", "dexscreener": "Checking the market and pool",
                "honeypot_sim": "Running a test buy and sell", "rugcheck": "Pulling the Solana risk report",
                "fx": "Getting today's exchange rate", "creator_wallet": "Checking the creator's wallet history",
                "jupiter": "Getting a live quote to sell it back", "sell_test": "Testing a sale from real buyers' wallets",
                "early_buyers": "Checking who bought in the first minutes after launch",
-               "bundle_trace": "Tracing who funded the top holders"}
+               "bundle_trace": "Tracing who funded the top holders", "exa_web": "Searching scam news and alerts on the web"}
 
 
 class InputError(ValueError):
@@ -311,8 +311,17 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
             exit = step("jupiter", tools.jupiter_roundtrip, req.address, req.amount_ngn / cur_rate, trace)
             yield {"type": "step", "tool": "jupiter", "label": STEP_LABELS["jupiter"], "status": "done" if exit else "no data"}
 
-    prev = previous if previous is not None else (memory.last(req.chain, req.address) if use_memory else None)
     creator_addr = ((got["sec"] or {}).get("creator_address") or (got["rc"] or {}).get("creator"))
+    if webrep.ready() and (creator_addr or ((got["sec"] or {}).get("token_symbol"))) and got["pairs"] \
+            and time.time() - t0 < RUN_BUDGET_S - 4:
+        yield {"type": "step", "tool": "exa_web", "label": STEP_LABELS["exa_web"], "status": "started"}
+        web = step("exa_web", webrep.web_alerts, (got["sec"] or {}).get("token_symbol")
+                   or ((got["pairs"] or [{}])[0].get("baseToken") or {}).get("symbol"),
+                   req.address, creator_addr, trace)
+        yield {"type": "step", "tool": "exa_web", "label": STEP_LABELS["exa_web"],
+               "status": "done" if web and web.get("alerts") else "no data"}
+        got["web"] = web
+    prev = previous if previous is not None else (memory.last(req.chain, req.address) if use_memory else None)
     dep_hist = memory.deployer_summary(req.chain, creator_addr, req.address) if (use_memory and not offline and creator_addr) else None
     bundler_known = sorted(memory.bundler_set(req.chain, exclude_token=req.address)) if (use_memory and not offline) else None
     facts = build_facts(req.chain, got["sec"], got["pairs"] or [], now_ms, got["sim"], creator, got["rc"], got["fx"], prev,
@@ -320,6 +329,7 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
     facts.cur_per_usd, facts.cur_symbol = cur_rate, tools.CURRENCIES.get(req.currency, "$")
     facts.deployer_history = dep_hist
     facts.bundler_known = bundler_known
+    facts.web_alerts = got.get("web")
     verdict, score, findings, facts = scoring.assess(facts, req.address, req.lang)
     if timed_out and verdict == Verdict.low:  # never call it low risk on half the evidence
         verdict = Verdict.unknown if not facts.has_security_data else Verdict.caution
@@ -335,7 +345,8 @@ def run(req: CheckRequest, *, sec=None, pairs=None, sim=None, creator=None, rc=N
                                                       "sell_test": got["sim"] if (got["sim"] or {}).get("source") == "rugradar" else None, "honeypot_sim": got["sim"], "dexscreener": got["pairs"],
                                                       "creator_wallet": creator, "rugcheck": got["rc"], "jupiter": exit,
                                                       "early_buyers": early if (early or {}).get("buyers") else None,
-                                                      "bundle_trace": bundle if (bundle or {}).get("checked") else None}[k]]
+                                                      "bundle_trace": bundle if (bundle or {}).get("checked") else None,
+                                                  "exa_web": got.get("web") if (got.get("web") or {}).get("alerts") else None}[k]]
     tried = list(dict.fromkeys(SOURCE_NAMES[s["tool"]] for s in trace if s.get("tool") in SOURCE_NAMES and not s.get("skipped")))
     coverage = None if offline else {"read": len(set(used)), "missing": [n for n in tried if n not in used]}
     if coverage and bundle and bundle.get("skipped") and not bundle.get("checked"):

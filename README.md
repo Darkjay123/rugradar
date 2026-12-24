@@ -56,6 +56,7 @@ paste anything ──► find the token: address, DexScreener/pump.fun/explorer 
                ──► run every source in parallel:
                      GoPlus contract scan · Honeypot.is test trade + what happened to recent buyers
                      creator wallet history · RugCheck (Solana) · DexScreener market · FX rates for 31 currencies
+                     Exa scam-news search (optional): what the live web says about this token and its creator
               timeouts · retry with exponential backoff · SQLite TTL cache
         ──► rules engine decides the verdict (deterministic, testable)
         ──► explainer: template / small model / reasoning model by difficulty, fallback provider, A/B arm
@@ -83,6 +84,7 @@ paste anything ──► find the token: address, DexScreener/pump.fun/explorer 
 | Rug setup | DEXTools, De.Fi | unlocked pool money on young tokens, pool depth and age |
 | Solana | RugCheck | mint, freeze, balance and close authorities, RugCheck danger flags |
 | Fake copies | GoPlus trust list | fake USDT/USDC/WETH etc. against official addresses |
+| What people are saying | Exa | live scam-news search naming the token or its creator (optional, `EXA_API_KEY`) |
 
 Then what none of them do: answers in **30+ languages** (hand-written English, Pidgin, French, Spanish, Portuguese, Swahili, Arabic and Hindi), the loss in **your own currency** (US dollars by default: "put in $100, get back about $35"), a **WhatsApp share** button, and a shareable link that re-runs the check.
 
@@ -110,7 +112,7 @@ uvicorn rugradar.api:app --reload          # http://localhost:8000
 python -m rugradar.mcp_server              # MCP over stdio
 ```
 
-Optional env: `GEMINI_API_KEY` (model explanations) · `FALLBACK_API_KEY`, `FALLBACK_BASE_URL`, `FALLBACK_MODEL` (second provider) · `RUGRADAR_AB` · `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (durable memory) · `ADMIN_TOKEN` (feedback export).
+Optional env: `EXA_API_KEY` (Exa scam-news search: live web alerts about the token and its deployer) · `GEMINI_API_KEY` (model explanations) · `FALLBACK_API_KEY`, `FALLBACK_BASE_URL`, `FALLBACK_MODEL` (second provider) · `RUGRADAR_AB` · `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (durable memory) · `ADMIN_TOKEN` (feedback export).
 
 API: `GET /api/check` · `GET /api/stream` · `POST /api/feedback` · `POST /api/resume/{id}` · `GET /api/stats` · MCP at `/mcp` with tools `check_token`, `scan_message`, `token_history`, `explain_finding`.
 

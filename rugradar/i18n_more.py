@@ -5,6 +5,7 @@ Every string keeps exactly the same {placeholders} as the English one (a test en
 """
 MORE = {
 "fr": {
+ "WEB_ALERT": "Nous avons trouvé {n} signalement(s) récent(s) sur le web nommant ce token ou son créateur dans un contexte d'arnaque (presse ou alertes communautaires). Lisez les sources avant d'envoyer de l'argent.",
  "INSIDER_NETWORK": "{n} portefeuilles qui ont acheté ce token sont liés entre eux : financés depuis la même source ou s'échangeant les tokens. C'est ainsi que des initiés répartissent un gros achat sur de nombreux portefeuilles pour simuler une vraie demande, puis revendent sur les acheteurs suivants.{held}",
  "INSIDER_HELD": " Ensemble, ils en détiennent encore environ {pct}.",
  "INSIDER_NETWORK_SOME": "Un groupe de {n} portefeuilles détenant ce token sont liés entre eux : une partie des achats vient peut-être d'une seule personne.",
@@ -95,6 +96,7 @@ MORE = {
  "FRESH_WALLETS": "{n} portefeuilles créés au cours des 3 derniers jours détiennent déjà {pct} de l'offre. Des portefeuilles tout neufs qui achètent ensemble, c'est comme les lancements coordonnés simulent une fausse demande."
 },
 "es": {
+ "WEB_ALERT": "Encontramos {n} aviso(s) reciente(s) en la web que mencionan este token o su creador en un contexto de estafa (prensa o alertas de la comunidad). Lee las fuentes antes de enviar dinero.",
  "INSIDER_NETWORK": "{n} billeteras que compraron este token están conectadas entre sí: las financió la misma fuente o se pasan los tokens entre ellas. Así es como los insiders reparten una compra grande en muchas billeteras para fingir demanda real y luego venden a los que compran después.{held}",
  "INSIDER_HELD": " Juntas todavía tienen cerca del {pct}.",
  "INSIDER_NETWORK_SOME": "Un grupo de {n} billeteras que tienen este token están conectadas entre sí: parte de las compras puede ser una sola persona con varias billeteras.",
@@ -185,6 +187,7 @@ MORE = {
  "FRESH_WALLETS": "{n} billeteras creadas en los últimos 3 días ya poseen {pct} del suministro. Billeteras recién creadas que compran juntas es como los lanzamientos coordinados simulan demanda falsa."
 },
 "pt": {
+ "WEB_ALERT": "Encontrámos {n} aviso(s) recente(s) na web que mencionam este token ou o seu criador num contexto de fraude (imprensa ou alertas da comunidade). Leia as fontes antes de enviar dinheiro.",
  "INSIDER_NETWORK": "{n} carteiras que compraram este token estão ligadas entre si: foram financiadas pela mesma origem ou trocam tokens entre elas. É assim que insiders espalham uma compra grande por muitas carteiras para parecer demanda real e depois vendem para quem compra depois.{held}",
  "INSIDER_HELD": " Juntas ainda têm cerca de {pct}.",
  "INSIDER_NETWORK_SOME": "Um grupo de {n} carteiras que têm este token está ligado entre si: parte das compras pode ser uma só pessoa usando várias carteiras.",
@@ -275,6 +278,7 @@ MORE = {
  "FRESH_WALLETS": "{n} carteiras criadas nos últimos 3 dias já possuem {pct} da oferta. Carteiras recém-criadas comprando juntas é como lançamentos coordenados criam demanda falsa."
 },
 "sw": {
+ "WEB_ALERT": "Tumepata taarifa {n} za hivi karibuni mtandaoni zinazotaja sarafu hii au muundaji wake katika muktadha wa udanganyifu (habari au tahadhari za jamii). Soma vyanzo kabla ya kutuma pesa.",
  "INSIDER_NETWORK": "Pochi {n} zilizonunua tokeni hii zimeunganishwa: zilifadhiliwa kutoka chanzo kimoja au zinapeana tokeni. Hivyo ndivyo watu wa ndani hugawa ununuzi mkubwa kwenye pochi nyingi ili uonekane kama mahitaji halisi, kisha huuza kwa wanaonunua baadaye.{held}",
  "INSIDER_HELD": " Kwa pamoja bado zinamiliki takriban {pct}.",
  "INSIDER_NETWORK_SOME": "Kundi la pochi {n} zinazomiliki tokeni hii zimeunganishwa, ishara kwamba sehemu ya ununuzi inaweza kuwa mtu mmoja anayetumia pochi kadhaa.",
@@ -365,6 +369,7 @@ MORE = {
  "FRESH_WALLETS": "Pochi {n} zilizoundwa ndani ya siku 3 zilizopita zinaishikilia {pct} za ugavi. Pochi mpya kabisa kununua kwa pamoja ni jinsi uzinduzi wa mpangilio unajenga mahitaji ya uongo."
 },
 "ar": {
+ "WEB_ALERT": "وجدنا {n} تنبيهات حديثة على الويب تذكر هذه العملة أو منشئها في سياق احتيال (أخبار أو تحذيرات من المجتمع). اقرأ المصادر قبل إرسال أموالك.",
  "INSIDER_NETWORK": "{n} محفظة اشترت هذا التوكن مرتبطة ببعضها: مُوّلت من المصدر نفسه أو تتبادل التوكن فيما بينها. هكذا يوزّع المطّلعون شراءً كبيرًا على محافظ كثيرة ليبدو كطلب حقيقي، ثم يبيعون على من يشتري بعدهم.{held}",
  "INSIDER_HELD": " ولا تزال تملك معًا نحو {pct} منه.",
  "INSIDER_NETWORK_SOME": "مجموعة من {n} محافظ تملك هذا التوكن مرتبطة ببعضها، ما قد يعني أن جزءًا من الشراء شخص واحد يستخدم عدة محافظ.",
@@ -455,6 +460,7 @@ MORE = {
  "FRESH_WALLETS": "{n} محفظة أُنشئت خلال آخر 3 أيام تحتفظ بالفعل بـ {pct} من المعروض. محافظ جديدة تمامًا تشتري معًا هي طريقة الإطلاقات المنسّقة لصناعة طلب مزيف."
 },
 "hi": {
+ "WEB_ALERT": "हमें वेब पर {n} हालिया रिपोर्ट मिली हैं जो इस टोकन या इसके निर्माता को घोटाले के संदर्भ में बताती हैं (समाचार या कम्युनिटी चेतावनी)। पैसे भेजने से पहले स्रोत पढ़ें.",
  "INSIDER_NETWORK": "इस टोकन को खरीदने वाले {n} वॉलेट आपस में जुड़े हैं: इन्हें एक ही जगह से पैसा मिला या ये आपस में टोकन भेजते रहते हैं। अंदर के लोग ऐसे ही एक बड़ी खरीद को कई वॉलेट में बांटते हैं ताकि असली मांग लगे, फिर बाद में खरीदने वालों पर बेच देते हैं।{held}",
  "INSIDER_HELD": " साथ मिलकर अभी भी इनके पास लगभग {pct} है।",
  "INSIDER_NETWORK_SOME": "इस टोकन को रखने वाले {n} वॉलेट का एक समूह आपस में जुड़ा है, यानी कुछ खरीद एक ही व्यक्ति के कई वॉलेट से हो सकती है।",

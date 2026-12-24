@@ -108,6 +108,7 @@ class TokenFacts(BaseModel):
     exit: Optional[dict] = None          # live round-trip quote for the user's amount (Solana, Jupiter)
     deployer_history: Optional[dict] = None  # earlier tokens by the same creator, with their verdicts (deployer memory)
     bundler_known: Optional[list[str]] = None  # wallets our funding graph caught bundle-buying earlier tokens (self-grown blocklist)
+    web_alerts: Optional[dict] = None    # live scam talk about the token or deployer (Exa, optional)
 
 
 class Money(BaseModel):

@@ -27,7 +27,7 @@ class ToolError(Exception):
 
 
 # Least privilege: data tools are GET-only and may only reach these hosts. No keys, no wallets, no writes.
-ALLOWED_HOSTS = {"api.github.com", "api.gopluslabs.io", "api.honeypot.is", "api.dexscreener.com", "api.rugcheck.xyz", "open.er-api.com", "lite-api.jup.ag"}
+ALLOWED_HOSTS = {"api.github.com", "api.gopluslabs.io", "api.honeypot.is", "api.dexscreener.com", "api.rugcheck.xyz", "open.er-api.com", "lite-api.jup.ag", "api.exa.ai"}
 
 
 class NotAllowed(ToolError):

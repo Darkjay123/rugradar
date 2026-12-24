@@ -1,5 +1,7 @@
 """Every finding in plain English and in Nigerian Pidgin. Values are filled in by the rules engine."""
 T = {
+ "WEB_ALERT": ("We found {n} recent report(s) on the live web naming this token or its creator in a scam context (news or community alerts). Read the sources before you send money.",
+               "We see {n} recent report(s) for the live web wey name this token or di creator inside scam talk (news or community alert). Read di source dem before you send money."),
  "SCAM_WALLET_BEHIND": ("A wallet on public scam lists (ScamSniffer) owns, created or holds a big part of this token.",
                         "One wallet wey dem don list as scammer (ScamSniffer) get hand for this token: e own am, create am, or hold plenty of am."),
  "BUNDLER_WALLET": ("At least {n} of this token's top holders are known bundler wallets: wallets caught buying earlier tokens as a coordinated group, or listed on public bulk-sale lists. Bundled buying fakes real demand before a dump.",
