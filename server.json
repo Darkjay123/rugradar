@@ -7,12 +7,12 @@
     "url": "https://github.com/Darkjay123/rugradar",
     "source": "github"
   },
-  "websiteUrl": "https://rugradar-dun.vercel.app",
-  "version": "1.0.0",
+  "websiteUrl": "https://rugradar.rumptycloud.app",
+  "version": "1.0.1",
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://rugradar-dun.vercel.app/mcp/"
+      "url": "https://rugradar.rumptycloud.app/mcp/"
     }
   ]
 }
